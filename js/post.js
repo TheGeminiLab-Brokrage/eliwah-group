@@ -70,6 +70,13 @@ function iso(v) {
   return `⁦${s}⁩`;
 }
 
+/** 36 -> "3 سنين", 42 -> "3 سنين ونص": how a sales agent says a delivery time. */
+function arYears(months) {
+  const y = Math.floor(months / 12), half = months % 12 === 6;
+  const whole = y === 1 ? 'سنة' : y === 2 ? 'سنتين' : `${iso(y)} سنين`;
+  return half ? `${whole} ونص` : whole;
+}
+
 /** What the agent has chosen in the sheet. Survives reopening, not reloading. */
 const postState = { mode: 'short', terms: true };
 
@@ -83,20 +90,9 @@ function postUnitBlock(unit, plan, floor) {
   const P = CONFIG.post || {};
   const lines = [];
 
-  /* Arabic counts two of a thing differently from three, and "2 عيادات" is
-   * how a machine writes it. The dual form is a separate string in CONFIG for
-   * that reason — a combined offer is usually two units, so this is the case
-   * that gets seen. */
-  if (unit.combined) {
-    const noun = unit.count === 2
-      ? (P.unitNounDual || P.unitNounPlural)
-      : `${unit.count} ${P.unitNounPlural || 'وحدات'}`;
-    lines.push(`${noun} · ${iso(unit.area)} متر`);
-    // The individual areas, so a combined offer does not read as one big room.
-    lines.push(iso(unit.units.map((u) => `${u.area}`).join(' + ')) + ' متر');
-  } else {
-    lines.push(`${P.unitNoun || 'وحدة'} ${iso(unit.area)} متر`);
-  }
+  /* A combined offer is posted as ONE unit with the total area (Muhanad,
+   * 2026-11-05): "عيادة طبية 53 متر", never "عيادتين" or "27 + 26". */
+  lines.push(`${P.unitNoun || 'وحدة'} ${iso(unit.area)} متر`);
 
   const ar = AR_FLOOR[floor.key];
   lines.push(ar ? `الدور ${ar}` : floor.label);
@@ -128,14 +124,16 @@ function postUnitBlock(unit, plan, floor) {
       for (const p of parts.slice(1)) {
         lines.push(`➕ ${iso(pctLabel(p.pct))} ${after(p.month)} — ${iso(postNum(p.amount))} جنيه`);
       }
-      lines.push(`🎁 خصم ${iso(pctLabel(summary.discountRate))} على المبلغ المتبقي`
-        + ` (${iso(postNum(summary.remainingBeforeDiscount))} جنيه) — توفير ${iso(postNum(summary.discount))} جنيه`);
+      /* Easy Egyptian sales Arabic (Muhanad, 2026-11-05): "الباقي", "كل 3
+       * شهور", "سنين", not "المبلغ المتبقي", "ربع سنوي", "سنوات". */
+      lines.push(`🎁 خصم ${iso(pctLabel(summary.discountRate))} على الباقي`
+        + ` (${iso(postNum(summary.remainingBeforeDiscount))} جنيه) — هتوفر ${iso(postNum(summary.discount))} جنيه`);
       lines.push(`السعر بعد الخصم ${iso(postNum(summary.netPrice))} جنيه`);
       /* On the current plans the instalments start after delivery, not after
        * contract. Leaving that out would read as four years from signing. */
-      lines.push(`تقسيط ${iso(summary.years)} سنوات${summary.afterDelivery ? ' بعد الاستلام' : ''}`
-        + ` · ${iso(summary.instalmentCount)} قسط ربع سنوي ${iso(postNum(summary.instalmentAmount))} جنيه`);
-      if (summary.afterDelivery) lines.push(`🔑 الاستلام بعد ${iso(CONFIG.deliveryMonths / 12)} سنوات`);
+      lines.push(`الباقي على ${iso(summary.years)} سنين${summary.afterDelivery ? ' بعد الاستلام' : ''}`
+        + ` · ${iso(summary.instalmentCount)} قسط كل 3 شهور، القسط ${iso(postNum(summary.instalmentAmount))} جنيه`);
+      if (summary.afterDelivery) lines.push(`🔑 الاستلام بعد ${arYears(CONFIG.deliveryMonths)}`);
     } else {
       lines.push(`💰 مقدم ${iso(pctLabel(summary.downPct))}`
         + ` — ${iso(postNum(summary.downPayment))} جنيه`);

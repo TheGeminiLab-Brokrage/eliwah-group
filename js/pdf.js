@@ -144,7 +144,7 @@ function footer(doc, unit, page) {
   doc.line(M, PH - 12, PW - M, PH - 12);
   doc.setFont('helvetica', 'normal').setFontSize(7.5);
   setText(doc, MUTED);
-  doc.text(`${CONFIG.name} · ${CONFIG.location} · ${unit.combined ? 'Units' : 'Unit'} ${unit.code}`, M, PH - 7.5);
+  doc.text(`${CONFIG.name} · ${CONFIG.location} · Unit ${unit.code}`, M, PH - 7.5);
   doc.text('This offer is indicative and subject to availability at the time of contract.', PW / 2, PH - 7.5, { align: 'center' });
   doc.text(String(page), PW - M, PH - 7.5, { align: 'right' });
 }
@@ -168,9 +168,9 @@ function sectionTitle(doc, text, y) {
  * on the cover anyway.
  */
 function offerFilename(unit, floor) {
-  /* Combined offers say so in the name — "36m 2-clinic offer" — because the
-   * total area alone would read as one unusually large clinic. */
-  const what = unit.combined ? `${unit.area}m ${unit.count}-clinic` : `${unit.area}m clinic`;
+  /* A combined offer is named as the one unit it is sold as, by its total
+   * area (Muhanad, 2026-11-05: "mention it as one unit"). */
+  const what = `${unit.area}m clinic`;
   const name = `${CONFIG.name} - ${what} offer ${floor.label}.pdf`;
   return name.replace(/[\\/:*?"<>|]/g, '-');
 }
@@ -254,7 +254,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
   doc.setFont('helvetica', 'bold').setFontSize(13);
   setText(doc, BRAND_DARK);
   const coverLine = unit.combined
-    ? `Offer for Units ${unit.code}  ·  Clinics ${listAnd(unit.clinics)} combined  ·  ${floor.label}`
+    ? `Offer for Unit ${unit.code}  ·  ${unit.area} m²  ·  ${floor.label}`
     : `Offer for Unit ${unit.code}  ·  Clinic ${unit.clinic}  ·  ${floor.label}`;
   /* Several codes can outrun the page. Step the size down until it fits rather
    * than letting the line run off the cover or over the tagline. */
@@ -356,7 +356,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
   doc.addPage(); page++;
   header(doc, floor.label, `${floor.use} floor`);
   y = sectionTitle(doc, unit.combined
-    ? `Clinics ${listAnd(unit.clinics)} on the ${floor.label.toLowerCase()}`
+    ? `Your ${unit.area} m² clinic on the ${floor.label.toLowerCase()}`
     : `Clinic ${unit.clinic} on the ${floor.label.toLowerCase()}`, 34);
   try {
     const planImg = await loadImage(CONFIG.planPrint);
@@ -427,77 +427,23 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
 
   /* ---------- 5. the unit ---------- */
   doc.addPage(); page++;
-  header(doc, unit.combined ? 'Your Units' : 'Your Unit',
-    `${unit.combined ? 'Units' : 'Unit'} ${unit.code}`);
-  y = sectionTitle(doc, unit.combined ? 'Unit details — sold together' : 'Unit details', 34);
+  header(doc, 'Your Unit', `Unit ${unit.code}`);
+  y = sectionTitle(doc, 'Unit details', 34);
 
   const FACT_W = 118;
   let factsBottom;                          // where the left-hand block ends
-  if (unit.combined) {
-    /* A breakdown rather than one merged row. The customer is buying two
-     * clinics at two prices and will check both against what they were quoted;
-     * showing only the total invites the question the offer should answer. */
-    const cols = [
-      { w: 24, label: 'Unit' },
-      { w: 16, label: 'Clinic' },
-      { w: 18, label: 'Area', num: true },
-      { w: 26, label: `${CONFIG.currency}/m²`, num: true },
-      { w: 34, label: `Price (${CONFIG.currency})`, num: true },
-    ];
-    const cx = (i) => M + cols.slice(0, i).reduce((s, c) => s + c.w, 0);
-    const cell = (i, text, align) => {
-      const left = cx(i);
-      doc.text(text, cols[i].num ? left + cols[i].w - 2 : left + 2, align,
-        { align: cols[i].num ? 'right' : 'left' });
-    };
-
-    setFill(doc, [10, 58, 72]);
-    doc.roundedRect(M, y - 5, FACT_W, 7, 1, 1, 'F');
-    doc.setFont('helvetica', 'bold').setFontSize(6.6);
-    setText(doc, [255, 255, 255]);
-    cols.forEach((c, i) => cell(i, c.label.toUpperCase(), y - 0.4));
-
-    let ry = y + 8.5;
-    for (const part of unit.units) {
-      doc.setFont('helvetica', 'bold').setFontSize(9.5);
-      setText(doc, INK);
-      cell(0, part.code, ry);
-      doc.setFont('helvetica', 'normal').setFontSize(9.5);
-      cell(1, String(part.clinic), ry);
-      cell(2, `${part.area} m²`, ry);
-      setText(doc, MUTED);
-      cell(3, part.meterPrice ? fmt(part.meterPrice) : '—', ry);
-      setText(doc, INK);
-      cell(4, fmt(part.price), ry);
-      setDraw(doc, LINE); doc.setLineWidth(0.2);
-      doc.line(M, ry + 3.2, M + FACT_W, ry + 3.2);
-      ry += 9;
-    }
-
-    setFill(doc, [240, 250, 252]);
-    doc.rect(M, ry - 5.4, FACT_W, 9, 'F');
-    doc.setFont('helvetica', 'bold').setFontSize(9.5);
-    setText(doc, BRAND_DARK);
-    cell(0, 'TOTAL', ry);
-    cell(2, `${unit.area} m²`, ry);
-    if (unit.meterPrice) cell(3, fmt(unit.meterPrice) + (unit.blendedRate ? '*' : ''), ry);
-    cell(4, fmt(unit.price), ry);
-    ry += 8;
-
-    doc.setFont('helvetica', 'normal').setFontSize(7.6);
-    setText(doc, MUTED);
-    doc.text(`${floor.label}  ·  ${unit.type}`
-      + (unit.blendedRate ? `   * blended rate, derived from the combined total` : ''),
-    M, ry);
-    factsBottom = ry;
-  } else {
+  {
+    /* A combined offer is shown as ONE unit (Muhanad, 2026-11-05): its codes,
+     * its total area and its total price, with no per-clinic breakdown. Two
+     * clinics at different rates get the rate derived from the totals, marked
+     * as an average so area x rate still foots. */
     const facts = [
       ['Unit code', unit.code],
-      ['Clinic number', String(unit.clinic)],
+      ...(unit.combined ? [] : [['Clinic number', String(unit.clinic)]]),
       ['Floor', floor.label],
       ['Type', unit.type],
       ['Indoor area', `${unit.area} m²`],
-      ['Price per m²', unit.meterPrice ? fmtMoney(unit.meterPrice) : '—'],
+      [unit.blendedRate ? 'Average price per m²' : 'Price per m²', unit.meterPrice ? fmtMoney(unit.meterPrice) : '—'],
       /* The list price, before any plan discount, so the customer sees what the
        * discount in the box beside it comes off (Muhanad, 2026-11-05). */
       ['Price before discount', fmtMoney(unit.price)],
@@ -524,7 +470,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
   setText(doc, [255, 255, 255]);
   doc.text(plan.cash ? 'PRICE AFTER CASH DISCOUNT'
     : plan.remainingDiscount ? 'PRICE AFTER DISCOUNT'
-      : unit.combined ? 'TOTAL COMBINED PRICE' : 'TOTAL UNIT PRICE', bx + 10, y + 2);
+      : 'TOTAL UNIT PRICE', bx + 10, y + 2);
   doc.setFont('helvetica', 'bold').setFontSize(22);
   const headline = fmt(summary.netPrice);
   doc.text(headline, bx + 10, y + 15);
@@ -542,8 +488,8 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
     ? `${pctLabel(plan.discount)} discount on ${fmt(summary.originalPrice)} ${CONFIG.currency}`
     : plan.remainingDiscount
       ? `Saves ${fmt(summary.discount)} on ${fmt(summary.originalPrice)} ${CONFIG.currency}`
-    : unit.combined
-      ? `${unit.count} clinics  ·  ${unit.area} m² combined`
+    : unit.blendedRate
+      ? `${unit.area} m²`
       : `${unit.area} m² × ${fmt(unit.meterPrice || 0)} ${CONFIG.currency}/m²`, bx + 10, y + 24);
   doc.text(`Delivery ${CONFIG.deliveryMonths / 12} years from contract`, bx + 10, y + 31);
 
@@ -613,7 +559,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
        ['MAINTENANCE', fmt(summary.maintenance), `${pctLabel(CONFIG.maintenanceRate)} of the unit price`],
        ['TOTAL PAYABLE', fmt(summary.totalPayable), CONFIG.currency, true]]
     : [['CONTRACT PRICE', fmt(summary.netPrice),
-      unit.combined ? `${unit.area} m² · ${unit.count} clinics` : `${unit.area} m² clinic`],
+      `${unit.area} m² clinic`],
        ['DOWN PAYMENT', fmt(summary.downPayment),
         summary.downParts.length > 1
           ? `${pctLabel(summary.downPct)} in ${summary.downParts.length} parts`
@@ -772,16 +718,14 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
 
   /* ---------- 7. terms ---------- */
   doc.addPage(); page++;
-  header(doc, 'Terms & Notes', `${unit.combined ? 'Units' : 'Unit'} ${unit.code}`);
+  header(doc, 'Terms & Notes', `Unit ${unit.code}`);
   y = sectionTitle(doc, 'Terms', 34);
   const terms = [
-    /* State the combination first. Everything below quotes one price, and the
-     * customer needs to know up front that it covers more than one clinic. */
+    /* A combined offer is one unit throughout (Muhanad, 2026-11-05), so this
+     * says only that it is offered whole — not that it is several clinics. */
     ...(unit.combined ? [
-      `This offer covers ${unit.count} clinics on the ${floor.label.toLowerCase()} — `
-      + `${unit.units.map((p) => `${p.code} (${p.area} m²)`).join(', ')} — offered together as a `
-      + `single ${unit.area} m² unit. All figures below are for the clinics combined, and they `
-      + `are offered as one transaction rather than individually.`,
+      `Unit ${unit.code} is a single ${unit.area} m² unit on the ${floor.label.toLowerCase()}, `
+      + 'offered as one transaction at the one price shown.',
     ] : []),
     `Delivery is ${CONFIG.deliveryMonths / 12} years from the date of contract.`,
     `Maintenance is ${pctLabel(CONFIG.maintenanceRate)} of the original unit price, payable one year before delivery.`,
