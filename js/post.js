@@ -78,7 +78,7 @@ function arYears(months) {
 }
 
 /** What the agent has chosen in the sheet. Survives reopening, not reloading. */
-const postState = { mode: 'short', terms: true };
+const postState = { mode: 'short', terms: true, lang: 'ar' };
 
 /* ------------------------------------------------------------------ text -- */
 
@@ -162,27 +162,74 @@ function postUnitBlock(unit, plan, floor) {
   return lines;
 }
 
+/** 36 -> "3 years", 42 -> "3.5 years". */
+const enYears = (months) => `${+(months / 12).toFixed(1)} year${months === 12 ? '' : 's'}`;
+
+/**
+ * The unit block in English (Muhanad, 2026-11-05: "an option for an English
+ * WhatsApp script"). Line for line the Arabic block above, from the same
+ * schedule, so the two languages can never quote different numbers.
+ */
+function postUnitBlockEn(unit, plan, floor) {
+  const P = CONFIG.post || {};
+  const lines = [];
+  const egp = (n) => `${postNum(n)} EGP`;
+
+  lines.push(`${P.unitNounEn || 'Unit'} ${unit.area} m²`);
+  lines.push(floor.label);
+  if (P.finishEn) lines.push(P.finishEn);
+  lines.push('');
+  lines.push(`📍 Price ${egp(unit.price)}`);
+
+  if (postState.terms && plan) {
+    const { summary } = buildSchedule(unit, plan, state.contractDate);
+    if (plan.cash) {
+      lines.push(`💰 Cash ${egp(summary.netPrice)} · ${pctLabel(plan.discount)} discount`);
+    } else if (plan.remainingDiscount) {
+      const parts = summary.downParts;
+      const after = (m) => (m === 12 ? 'after one year' : `after ${m / 12} years`);
+      if (plan.validUntil) lines.push(`🔥 Exclusive offer until ${offerEnds(plan)}`);
+      lines.push(`💰 Down payment ${pctLabel(parts[0].pct)} — ${egp(parts[0].amount)}`);
+      for (const p of parts.slice(1)) lines.push(`➕ ${pctLabel(p.pct)} ${after(p.month)} — ${egp(p.amount)}`);
+      lines.push(`🎁 ${pctLabel(summary.discountRate)} discount on the remaining amount`
+        + ` (${egp(summary.remainingBeforeDiscount)}) — you save ${egp(summary.discount)}`);
+      lines.push(`Price after discount ${egp(summary.netPrice)}`);
+      lines.push(`The rest over ${summary.years} years${summary.afterDelivery ? ' after delivery' : ''}`
+        + ` · ${summary.instalmentCount} instalments every 3 months, ${egp(summary.instalmentAmount)} each`);
+      if (summary.afterDelivery) lines.push(`🔑 Delivery in ${enYears(CONFIG.deliveryMonths)}`);
+    } else {
+      lines.push(`💰 Down payment ${pctLabel(summary.downPct)} — ${egp(summary.downPayment)}`);
+      lines.push(`${summary.years} years · ${summary.instalmentCount} instalments every 3 months, `
+        + `${egp(summary.instalmentAmount)} each`);
+    }
+  }
+  return lines;
+}
+
 /**
  * @param {'short'|'long'} mode
+ * @param {'ar'|'en'} lang
  * @returns {string} the post, ready to paste into WhatsApp.
  */
-function buildPostText(mode = postState.mode) {
+function buildPostText(mode = postState.mode, lang = postState.lang) {
   const unit = offerUnit();
   const floor = CONFIG.floors.find((f) => f.key === state.floorKey);
   const plan = CONFIG.plans.find((p) => p.id === state.planId);
   const P = CONFIG.post || {};
+  const en = lang === 'en';
 
   const out = [];
   if (P.title) out.push(P.title);
   if (P.place) out.push(P.place);
   out.push('');
-  out.push(...postUnitBlock(unit, plan, floor));
+  out.push(...(en ? postUnitBlockEn : postUnitBlock)(unit, plan, floor));
 
-  if (mode === 'long' && P.body) {
+  const body = en ? P.bodyEn : P.body;
+  if (mode === 'long' && body) {
     out.push('');
     out.push('━━━━━━━━━━');
     out.push('');
-    out.push(P.body.trim());
+    out.push(body.trim());
   }
   if (P.closing) { out.push(''); out.push(P.closing); }
 
@@ -422,6 +469,9 @@ function postFlash(msg, bad) {
 }
 
 /** Log the post the same way an offer is logged, so adoption is measurable. */
+/** "post-short", "post-long"; English posts add "-en", so the Arabic keep their old names. */
+const postKind = () => `post-${postState.mode}${postState.lang === 'en' ? '-en' : ''}`;
+
 function postLog(delivery) {
   if (typeof logOffer !== 'function') return;
   const plan = CONFIG.plans.find((p) => p.id === state.planId);
@@ -477,7 +527,7 @@ async function postShare() {
     if (typeof navigator.share === 'function' && postOnMobile()) {
       try {
         await shareOrTimeOut(bothOk ? payload : { files });
-        postLog(`post-${postState.mode}`);
+        postLog(postKind());
         postFlash(bothOk
           ? 'Sent. The text went with the image as its caption.'
           : 'Image sent — the text is on your clipboard, paste it as the caption.');
@@ -493,7 +543,7 @@ async function postShare() {
     }
 
     for (const f of files) postSaveFile(f);
-    postLog(`post-${postState.mode}`);
+    postLog(postKind());
     postFlash(copied
       ? 'Image saved and the text copied — attach it in WhatsApp and paste.'
       : 'Image saved. Copy the text above, then attach the image in WhatsApp.');
@@ -530,6 +580,9 @@ async function renderPostPreview() {
   $('postText').value = buildPostText();
   for (const b of document.querySelectorAll('#postModes button')) {
     b.classList.toggle('on', b.dataset.mode === postState.mode);
+  }
+  for (const b of document.querySelectorAll('#postLangs button')) {
+    b.classList.toggle('on', b.dataset.lang === postState.lang);
   }
 
   const shots = $('postShots');

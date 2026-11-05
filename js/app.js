@@ -1024,6 +1024,12 @@ $('postModes').onclick = (e) => {
   postState.mode = b.dataset.mode;
   renderPostPreview();
 };
+$('postLangs').onclick = (e) => {
+  const b = e.target.closest('button[data-lang]');
+  if (!b || b.dataset.lang === postState.lang) return;
+  postState.lang = b.dataset.lang;
+  renderPostPreview();
+};
 $('postTerms').onchange = (e) => { postState.terms = e.target.checked; $('postText').value = buildPostText(); };
 $('postSend').onclick = postShare;
 $('postCopy').onclick = async () => {

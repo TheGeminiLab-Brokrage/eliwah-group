@@ -37,7 +37,7 @@ const GLOBAL = {
   telemetry: {
     url: 'https://ctlavvvxchusvqxbcmac.supabase.co/rest/v1/offer_events',
     key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0bGF2dnZ4Y2h1c3ZxeGJjbWFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcxMDE1MTYsImV4cCI6MjEwMjY3NzUxNn0.UsyG7D8LRh0Abno0k7QfrZ96MqjJM6FvMj8jeB8Q_c4',
-    version: 'eliwah-offers-v16',  // set to the sw.js cache name on each deploy
+    version: 'eliwah-offers-v17',  // set to the sw.js cache name on each deploy
   },
 };
 
@@ -175,6 +175,7 @@ const PROJECTS = [
       title: '🏥 EMC | EastHUB Medical Center',
       place: 'New Cairo',
       unitNoun: 'عيادة طبية',
+      unitNounEn: 'Medical clinic',
       body: `في EMC احنا مش بنبني مركز طبي وبس… احنا بنبني منظومة طبية متكاملة، لأن نجاح أي مشروع بيبدأ من اختيار الشركاء الصح.
 
 وعشان كده اخترنا نخبة من أفضل المتخصصين في كل جزء في المشروع.
@@ -193,6 +194,25 @@ VOOM
 
 📊 Medical Financial & Feasibility Consultant
 تشاور للاستشارات المالية ودراسات الجدوى للمشروعات الطبية، المسؤولة عن الدراسات المالية والتشغيلية، وبناء نموذج اقتصادي يضمن استمرار المشروع وأعلى عائد.`,
+      /* The English post (Muhanad, 2026-11-05), translated from the Arabic above. */
+      bodyEn: `At EMC, we are not just building a medical center… we are building a complete healthcare ecosystem, because the success of any project starts with choosing the right partners.
+
+That is why we chose some of the best specialists for every part of the project.
+
+🏗 Engineering Consultant
+OY Studio
+The engineering consultant who designed the project to the latest international standards, creating a modern medical environment that brings together quality, innovation and sustainability.
+
+🏢 Commercial Management & Operation
+HPM × One Way
+Professional management and operation that raises occupancy and investment value, and delivers an outstanding experience for owners, doctors and visitors.
+
+💻 Technology Partner
+VOOM
+The technology partner responsible for the latest Smart Building, Digital Twin and digital transformation solutions.
+
+📊 Medical Financial & Feasibility Consultant
+Tashawor (تشاور), financial consulting and feasibility studies for medical projects: responsible for the financial and operational studies, and for an economic model that secures the project's continuity and the highest return.`,
     },
 
     /* Live inventory. Published via File > Share > Publish to web > CSV.
@@ -299,7 +319,9 @@ VOOM
       title: '🏥 9MC | The Future of Healthcare',
       place: 'MU23, New Capital',
       unitNoun: 'عيادة طبية',
+      unitNounEn: 'Medical clinic',
       finish: 'عيادة متشطبة ومفروشة فرش طبي',
+      finishEn: 'Fully finished and furnished with medical furniture',
       closing: 'The Future of Healthcare… Starts Here.',
       body: `📍 على محور الأمل الرئيسي، بين الحي السكني الثاني والثالث، في قلب MU23… مشروع هيغيّر مفهوم الـ Medical Center في العاصمة الإدارية.
 
@@ -337,6 +359,43 @@ VOOM
 ✔️ تطبيقات ذكية ومنظومة رقمية متكاملة من أول يوم.
 
 دي مش مجرد بداية مشروع… دي بداية معيار جديد للمشروعات الطبية في مصر.`,
+      /* The English post (Muhanad, 2026-11-05), translated from the Arabic above. */
+      bodyEn: `📍 On the main Al Amal Axis, between the Second and Third Residential Districts, in the heart of MU23… a project set to redefine the Medical Center in the New Administrative Capital.
+
+In the area's highest population density, more than 300,000 residents… we started with the most important step in any successful project:
+🤝 Choosing the right partners.
+
+━━━━━━━━━━
+
+🏥 Medical Operator | Healthy Care
+One of the strongest medical center operators in Egypt, with wide experience and a successful track record across many medical projects. Healthy Care will lead operations inside 9MC to the highest standards, and make sure the project is truly operating from opening day.
+
+━━━━━━━━━━
+
+Why is 9MC different?
+
+Because we don't just sell clinics… we are building a complete Healthcare Destination, built on real operation, the strongest partners and the latest technology.
+
+That is why the project offers:
+
+✅ A professional operating system, ready from opening day.
+✅ Operation and management by Healthy Care, experienced in running medical centers across Egypt.
+✅ A dedicated 9MC app to manage the whole project, book appointments and medical services, and connect patients with doctors from day one.
+✅ The latest Smart Healthcare, Digital Twin and AI technologies in management and operation.
+✅ A design aligned with GAHAR quality and health accreditation requirements, with work under way to meet them.
+✅ Real operation on the ground that raises occupancy and the investment value of the medical units, with a complete experience for doctor, patient and investor.
+
+━━━━━━━━━━
+
+9MC is not just a building with clinics… it is a complete healthcare destination that brings together:
+
+✔️ World-class design.
+✔️ Professional management and operation.
+✔️ Smart technology.
+✔️ Medical operation led by Healthy Care.
+✔️ Smart apps and a fully integrated digital system from day one.
+
+This is not just the start of a project… it is the start of a new standard for medical projects in Egypt.`,
     },
 
     sheetId: '17E11ww-CyTDu8ro4xXRiEji2COiv-CpTNTRAvVb8qtY',
