@@ -1,22 +1,22 @@
 /* Payment schedule maths.
  *
- * Terms supplied by Eliwah Group:
- *   - four instalment plans: 10%/7yr, 15%/8yr, 20%/9yr, 25%/10yr
- *   - instalments are QUARTERLY over the plan term
- *   - cash: 35% discount on the unit price
- *   - exclusive offers (config.js EXCLUSIVE_OFFERS): a down payment, one or
- *     two later payments, then a discount on what REMAINS, paid quarterly
+ * Terms supplied by Eliwah Group (config.js PAYMENT_PLANS, 2026-11-05):
+ *   - two plans, 15/15 + 20% and 20/20 + 30%: a down payment and a payment
+ *     after one year, then a discount on what REMAINS, paid in 16 quarterly
+ *     instalments starting three months after DELIVERY (`afterDelivery`)
  *   - maintenance: 10% of the ORIGINAL (pre-discount) price, due one year
- *     before delivery; delivery is 30 months from contract
+ *     before delivery; delivery is 3 years (EMC) or 3.5 years (9MC)
+ *   - the engine still handles cash plans and plans whose instalments start
+ *     from contract, though none is configured today
  *
  * !! NOT YET VERIFIED against a signed offer. The Ion generator's maths was
  * checked to the pound against a real customer offer before release; this one
  * has not been, because no sample offer has been provided yet. The assumptions
  * that a sample would settle are:
  *
- *   1. the first quarterly instalment falls 3 months after contract (not on the
- *      contract date, and not 1 month after)
- *   2. maintenance is a single payment at month 18, not spread
+ *   1. the first quarterly instalment falls 3 months after delivery (confirmed
+ *      by Muhanad 2026-11-05 for both plans)
+ *   2. maintenance is a single payment one year before delivery, not spread
  *   3. rounding: instalments are whole pounds, with the remainder absorbed by
  *      the FINAL instalment so the schedule sums to the price exactly
  *   4. there is no club / parking / delivery fee on top
@@ -139,6 +139,7 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
     date: at(CONFIG.maintenanceDueMonth),
     amount: maintenance,
     note: 'One year before delivery',
+    maintenance: true,
   });
 
   if (plan.cash) {
@@ -177,6 +178,9 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
   const discount = plan.remainingDiscount ? round(remaining * plan.remainingDiscount) : 0;
   const financed = remaining - discount;
   const count = plan.years * (12 / CONFIG.instalmentEveryMonths);
+  /* Instalments run from delivery on the current plans, from contract on any
+   * plan without `afterDelivery`. Either way the first is one quarter in. */
+  const start = plan.afterDelivery ? CONFIG.deliveryMonths : 0;
   const per = round(financed / count);
   // Absorb rounding drift in the last instalment so the rows sum exactly.
   const last = financed - per * (count - 1);
@@ -193,7 +197,7 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
   });
 
   for (let i = 1; i <= count; i++) {
-    const month = i * CONFIG.instalmentEveryMonths;
+    const month = start + i * CONFIG.instalmentEveryMonths;
     rows.push({
       month,
       label: `Instalment ${i} of ${count}`,
@@ -226,6 +230,9 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
       instalmentAmount: per,
       instalmentCount: count,
       years: plan.years,
+      afterDelivery: !!plan.afterDelivery,
+      deliveryDate: at(CONFIG.deliveryMonths),
+      firstInstalmentDate: at(start + CONFIG.instalmentEveryMonths),
       maintenance,
       totalPayable: price - discount + maintenance,
     },
@@ -240,6 +247,10 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
  * itself sits in its own block ahead of them — a down payment is not part of
  * "year one" in the way the sales team reads these tables.
  *
+ * Maintenance is not grouped into its year: it closes the schedule, in a
+ * block of its own after the last instalment, still carrying its own date
+ * (Muhanad, 2026-11-05: "the maintenance should be at the end of the sheet").
+ *
  * Percentages are shares of `base`, the unit price. The instalment rows
  * therefore add up to 100% and maintenance shows as the extra that it is,
  * rather than being folded into a denominator nobody quoted.
@@ -247,14 +258,15 @@ function buildSchedule(unit, plan, contractDate = new Date()) {
  * @returns {Array<{year: number, label: string, rows: Array, total: number, pct: number}>}
  */
 function scheduleByYear(rows, base) {
-  const yearOf = (m) => (m === 0 ? 0 : Math.ceil(m / 12));
+  const yearOf = (r) => (r.maintenance ? Infinity : r.month === 0 ? 0 : Math.ceil(r.month / 12));
+  const labelOf = (y) => (y === Infinity ? '' : y === 0 ? 'On contract' : `Year ${y}`);
   const blocks = [];
 
   for (const r of rows) {
-    const year = yearOf(r.month);
+    const year = yearOf(r);
     let block = blocks.find((b) => b.year === year);
     if (!block) {
-      block = { year, label: year === 0 ? 'On contract' : `Year ${year}`, rows: [], total: 0 };
+      block = { year, label: labelOf(year), rows: [], total: 0 };
       blocks.push(block);
     }
     block.rows.push({ ...r, pct: base ? (r.amount / base) * 100 : 0 });

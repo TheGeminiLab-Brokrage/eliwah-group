@@ -19,9 +19,9 @@
  *    on demand rather than at boot, so opening the app costs nothing extra.
  *
  * 2. buildSchedule() READS THE GLOBAL CONFIG. Pricing a 9MC clinic while CONFIG
- *    still points at EMC silently uses EMC's terms — maintenance falls at month
- *    18 for EMC and month 30 for 9MC, so the customer's schedule would carry the
- *    wrong date and nothing would error. Every combination is therefore priced
+ *    still points at EMC silently uses EMC's terms — delivery is 36 months for
+ *    EMC and 42 for 9MC, which moves the maintenance AND every instalment, so the
+ *    customer's schedule would carry the wrong dates and nothing would error. Every combination is therefore priced
  *    inside withProject(), which swaps CONFIG and always puts it back. This is
  *    the same class of mistake as 9MC once shipping with EMC's renders.
  *
@@ -132,7 +132,7 @@ const afford = (function () {
        instalment of any plan — so it wins the sort, shows the friendliest pair
        of numbers on the card, and is quietly the most cash-hungry plan there
        is: 1,008,000 in year one against the 10% plan's 765,000.
-       Maintenance is excluded on purpose: it falls at month 18 (EMC) and 30
+       Maintenance is excluded on purpose: it falls at month 24 (EMC) and 30
        (9MC), so it is never inside year one, and it is identical across plans,
        which means it can never explain why one plan beats another. */
     let year1 = 0;
@@ -149,6 +149,8 @@ const afford = (function () {
       planId: plan.id,
       planLabel: plan.label,
       years: plan.years,
+      afterDelivery: !!plan.afterDelivery,
+      firstInstalmentMonth: s.afterDelivery ? CONFIG.deliveryMonths + CONFIG.instalmentEveryMonths : CONFIG.instalmentEveryMonths,
       down: downNow,
       downPct: onContract.reduce((t, p) => t + p.pct, 0),
       downLater: later.map((p) => ({ amount: p.amount, month: p.month, pct: p.pct })),
@@ -346,7 +348,7 @@ const afford = (function () {
     const fact = (html) => { const s = el('span'); s.innerHTML = html; facts.appendChild(s); };
     if (u.area) fact(`<b>${area(u.area)}</b> m²`);
     fact(c.discount
-      ? `Price <b>${group(c.netPrice)}</b> ${CONFIG.currency} after the offer discount (list ${group(c.price)})`
+      ? `Price <b>${group(c.netPrice)}</b> ${CONFIG.currency} after the discount (list ${group(c.price)})`
       : `Price <b>${group(c.price)}</b> ${CONFIG.currency}`);
     /* Spell the split out beside the plan name. The plan is CALLED "20% Down
        Payment" but the figure above it reads "down now · 10%", and the two look
@@ -357,7 +359,8 @@ const afford = (function () {
       ? ` (${Math.round(c.downPct * 100)}% now + `
         + c.downLater.map((d) => `${Math.round(d.pct * 100)}% at month ${d.month}`).join(' + ') + ')'
       : '';
-    fact(`On the <b>${c.planLabel}</b> plan${split} · ${c.years} years`);
+    fact(`On the <b>${c.planLabel}</b> plan${split} · ${c.years} years`
+      + (c.afterDelivery ? `, instalments from month ${c.firstInstalmentMonth} (after delivery)` : ''));
     n.appendChild(facts);
 
     if (hit.fits.length > 1) {
@@ -397,7 +400,8 @@ const afford = (function () {
     c.downLater.forEach((d, i) => {
       const line = el('div', 'second');
       line.appendChild(el('b', null, `${ORDINAL[i] || 'Later'} payment ${group(d.amount)} ${CONFIG.currency}`));
-      line.appendChild(document.createTextNode(` due at month ${d.month}, on top of the instalments.`));
+      line.appendChild(document.createTextNode(` due at month ${d.month}`
+        + (c.afterDelivery ? '.' : ', on top of the instalments.')));
 
       /* Only warn when it is actually a risk. Most customers fund it out of
          income over the year, so a blanket warning would be noise — this one

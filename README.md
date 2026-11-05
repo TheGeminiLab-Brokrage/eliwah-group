@@ -31,30 +31,28 @@ image or if a live project is missing its own content.
 
 ### Payment plans
 
-| Project | Plans |
-|---|---|
-| EMC | 10%/7yr · 15%/8yr · 20%/9yr · 25%/10yr · Cash (**25%** off) |
-| 9MC | 7%/7yr · 10%/8yr · 15%/9yr · **20%/10yr split 10% on contract + 10% after one year** · Cash (**30%** off) |
+Since 2026-11-05 both projects have the same **two** plans, and nothing else
+(no cash plan, no exclusive offers):
 
-Instalments are quarterly for both. The cash discount differs per project, and
-either way maintenance is charged on the **original** price, not the discounted
-one. The two rates are pinned by name in `scripts/test.js`, so changing one in
-`js/config.js` without meaning to will fail the suite.
+| Plan | On contract | After one year | Discount | The rest |
+|---|---|---|---|---|
+| 15% Down Payment | 15% | 15% | **20%** off the remaining 70% | 16 quarterly instalments |
+| 20% Down Payment | 20% | 20% | **30%** off the remaining 60% | 16 quarterly instalments |
+
+The down payment and the year-one payment are shares of the **original** price.
+The discount comes off what remains after both. The instalments start **three
+months after delivery** and run four years. On 1,000,000: 15/15 pays 16 x 35,000,
+20/20 pays 16 x 26,250. Every figure is pinned by hand in `scripts/test.js`.
 
 ### Delivery and maintenance
 
-| Project | Delivery | Maintenance |
-|---|---|---|
-| EMC | 2.5 years (30 months) | 10%, month 18 |
-| 9MC | 3.5 years (42 months) | 10%, month 30 |
+| Project | Delivery | Maintenance | First instalment |
+|---|---|---|---|
+| EMC | 3 years (36 months) | 10%, month 24 | month 39 |
+| 9MC | 3.5 years (42 months) | 10%, month 30 | month 45 |
 
 Maintenance is a single payment **one year before delivery**, calculated on the
-original (pre-discount) price.
-
-⚠️ **9MC's maintenance rate is assumed, not supplied.** The payment plans and the
-3.5-year delivery came from the client; the 10% rate is carried over from EMC.
-It is visible money on the customer's PDF — confirm it before 9MC goes to the
-sales team.
+original (pre-discount) price, on both plans (confirmed 2026-11-05).
 
 ### The schedule table
 
@@ -354,9 +352,9 @@ need their floor plans dropped into `assets/` and referenced in `CONFIG.floors`.
 
 ## Payment maths — assumptions on record
 
-Terms given by Eliwah Group: four plans (10%/7yr, 15%/8yr, 20%/9yr, 25%/10yr),
-quarterly instalments, a 25% cash discount, 10% maintenance one year before a
-30-month delivery. The schedule is checked by `scripts/test.js` — every plan for
+Terms given by Eliwah Group (2026-11-05): the two plans above, 16 quarterly
+instalments from three months after delivery, 10% maintenance one year before
+delivery. The schedule is checked by `scripts/test.js` — every plan for
 every unit sums exactly, with no drift.
 
 Unlike the Ion generator, this has not been reconciled against a signed customer

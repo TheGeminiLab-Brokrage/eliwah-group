@@ -37,7 +37,7 @@ const GLOBAL = {
   telemetry: {
     url: 'https://ctlavvvxchusvqxbcmac.supabase.co/rest/v1/offer_events',
     key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0bGF2dnZ4Y2h1c3ZxeGJjbWFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcxMDE1MTYsImV4cCI6MjEwMjY3NzUxNn0.UsyG7D8LRh0Abno0k7QfrZ96MqjJM6FvMj8jeB8Q_c4',
-    version: 'eliwah-offers-v14',  // set to the sw.js cache name on each deploy
+    version: 'eliwah-offers-v15',  // set to the sw.js cache name on each deploy
   },
 };
 
@@ -60,50 +60,39 @@ const repeatedFloors = (keys, plan, use = 'Medical') => keys.map((key) => ({
   released: false,
 }));
 
-/* ------------------------------------------------------ exclusive offers --
- * Eliwah Group's promotions, from the client's three flyers (received
- * 2026-10-21). They run on BOTH projects.
+/* --------------------------------------------------------- payment plans --
+ * Eliwah Group's two payment plans, the same on BOTH projects (Muhanad,
+ * 2026-11-05). They replace every earlier plan: the 7- to 10-year plans, the
+ * three exclusive offers and Cash are all gone.
  *
- * HOW THE DISCOUNT WORKS — Muhanad's ruling, 2026-10-21. It comes off the amount
- * REMAINING after the down payment and the year-one / year-two payments, never
- * off the whole price. A 1,000,000 unit on the 10/10/10/10 offer:
- *   100,000 down, 100,000 after one year, 100,000 after two years
- *   10% off the remaining 700,000 = 70,000 saved
- *   the other 630,000 over 10 years, quarterly: 40 x 15,750
- * The down payment and the later payments are shares of the FULL price. The
- * gold flyer says only "30% discount"; he confirmed it is also off the remaining.
+ * HOW THEY WORK. The down payment and the payment after one year are shares of
+ * the ORIGINAL price. The discount comes off what REMAINS after both, and the
+ * rest is paid in 16 equal quarterly instalments, the first three months after
+ * DELIVERY, so the last falls four years after delivery. A 1,000,000 unit:
+ *   15/15: 150,000 down, 150,000 after a year, 20% off the remaining 700,000
+ *          = 140,000 saved, 560,000 as 16 x 35,000
+ *   20/20: 200,000 down, 200,000 after a year, 30% off the remaining 600,000
+ *          = 180,000 saved, 420,000 as 16 x 26,250
+ * Maintenance stays 10% of the original price, one year before delivery.
  *
- * Each offer leaves the app by itself after `validUntil` (its last day,
- * inclusive), Cairo time, so an expired offer can never be sent. To extend one,
- * change the date. To add one, copy a block.
- *
- * Maintenance on the offers is 10% of the ORIGINAL (pre-discount) price, at the
- * project's usual date — the same as the cash plan. Not on the flyers; confirmed
- * by Muhanad with the client, 2026-10-21.
+ * Neither plan has an end date. `validUntil` still works if one is ever added
+ * to a plan: it then leaves the app by itself after that day, Cairo time.
  */
-const EXCLUSIVE_OFFERS = [
-  { id: 'offer10', label: 'Exclusive Offer · 10% Down', down: 0.30, years: 10,
-    remainingDiscount: 0.10, validUntil: '2026-11-15',
-    downSchedule: [
-      { pct: 0.10, month: 0,  label: 'Down payment (10%)' },
-      { pct: 0.10, month: 12, label: 'After one year (10%)' },
-      { pct: 0.10, month: 24, label: 'After two years (10%)' },
-    ],
-    blurb: '10% down payment, 10% after one year and 10% after two years, then a 10% discount on the remaining amount, which is paid quarterly over 10 years' },
-  { id: 'offer15', label: 'Exclusive Offer · 15% Down', down: 0.30, years: 10,
-    remainingDiscount: 0.20, validUntil: '2026-11-15',
+const PAYMENT_PLANS = [
+  { id: 'dp15', label: '15% Down Payment', down: 0.30, years: 4, afterDelivery: true,
+    remainingDiscount: 0.20,
     downSchedule: [
       { pct: 0.15, month: 0,  label: 'Down payment (15%)' },
       { pct: 0.15, month: 12, label: 'After one year (15%)' },
     ],
-    blurb: '15% down payment and 15% after one year, then a 20% discount on the remaining amount, which is paid quarterly over 10 years' },
-  { id: 'offer20', label: 'Exclusive Offer · 20% Down', down: 0.40, years: 10,
-    remainingDiscount: 0.30, validUntil: '2026-10-31',
+    blurb: '15% down payment and 15% after one year, then a 20% discount on the remaining amount, which is paid quarterly over 4 years starting three months after delivery' },
+  { id: 'dp20', label: '20% Down Payment', down: 0.40, years: 4, afterDelivery: true,
+    remainingDiscount: 0.30,
     downSchedule: [
       { pct: 0.20, month: 0,  label: 'Down payment (20%)' },
       { pct: 0.20, month: 12, label: 'After one year (20%)' },
     ],
-    blurb: '20% down payment and 20% after one year, then a 30% discount on the remaining amount, which is paid quarterly over 10 years' },
+    blurb: '20% down payment and 20% after one year, then a 30% discount on the remaining amount, which is paid quarterly over 4 years starting three months after delivery' },
 ];
 
 /**
@@ -232,24 +221,18 @@ VOOM
       { key: 'Third',  label: 'Third Floor',  use: 'Medical', plan: 'assets/plan-3rd.jpg', released: true },
     ],
 
-    /* Commercial terms, as given by Eliwah Group. Assumptions still on record
-     * in the README — first instalment at month 3, maintenance a single payment
-     * at month 18, rounding absorbed by the final instalment, no extra fees. */
-    deliveryMonths: 30,               // 2.5 years
+    /* Commercial terms, as given by Eliwah Group. Delivery moved from 2.5 to 3
+     * years with the new plans (Muhanad, 2026-11-05). Maintenance is a single
+     * payment one year before delivery; rounding is absorbed by the final
+     * instalment; no extra fees. */
+    deliveryMonths: 36,               // 3 years
     maintenanceRate: 0.10,            // 10% of the original (pre-discount) price
-    maintenanceDueMonth: 18,          // one year before delivery
+    maintenanceDueMonth: 24,          // one year before delivery
     instalmentEveryMonths: 3,         // quarterly
 
     /* Every plan, expired offers included. The app reads `plans`, below, which
      * drops an offer the day after it ends. */
-    allPlans: [
-      { id: 'dp10', label: '10% Down Payment', down: 0.10, years: 7 },
-      { id: 'dp15', label: '15% Down Payment', down: 0.15, years: 8 },
-      { id: 'dp20', label: '20% Down Payment', down: 0.20, years: 9 },
-      { id: 'dp25', label: '25% Down Payment', down: 0.25, years: 10 },
-      ...EXCLUSIVE_OFFERS,
-      { id: 'cash', label: 'Cash', cash: true, discount: 0.25 },
-    ],
+    allPlans: PAYMENT_PLANS,
     get plans() { return this.allPlans.filter((p) => planIsLive(p)); },
   },
 
@@ -379,9 +362,8 @@ VOOM
       { key: 'Ninth', label: 'Ninth Floor', use: 'Medical', plan: 'assets/plan-9mc.jpg', released: true },
     ],
 
-    /* Delivery is 3.5 years. Maintenance is still ASSUMED, NOT SUPPLIED — it is
-     * carried over from EMC at 10%, due one year before delivery. That is
-     * visible money on the customer's PDF, so confirm it with the client. */
+    /* Delivery is 3.5 years. Maintenance is 10% of the original price, one
+     * year before delivery, on both plans (Muhanad, 2026-11-05). */
     deliveryMonths: 42,               // 3.5 years
     maintenanceRate: 0.10,
     maintenanceDueMonth: 30,          // one year before delivery
@@ -389,20 +371,7 @@ VOOM
 
     /* Every plan, expired offers included. The app reads `plans`, below, which
      * drops an offer the day after it ends. */
-    allPlans: [
-      { id: 'dp7',  label: '7% Down Payment',  down: 0.07, years: 7 },
-      { id: 'dp10', label: '10% Down Payment', down: 0.10, years: 8 },
-      { id: 'dp15', label: '15% Down Payment', down: 0.15, years: 9 },
-      /* 20% is not paid up front — half on contract, half a year later. */
-      { id: 'dp20', label: '20% Down Payment', down: 0.20, years: 10,
-        downSchedule: [
-          { pct: 0.10, month: 0,  label: 'Down payment (10%)' },
-          { pct: 0.10, month: 12, label: 'Second payment (10%)' },
-        ],
-        blurb: '10% on contract + 10% after one year, rest over 10 years' },
-      ...EXCLUSIVE_OFFERS,
-      { id: 'cash', label: 'Cash', cash: true, discount: 0.30 },
-    ],
+    allPlans: PAYMENT_PLANS,
     get plans() { return this.allPlans.filter((p) => planIsLive(p)); },
 
     /* Units withheld from sale regardless of what the sheet says. They still

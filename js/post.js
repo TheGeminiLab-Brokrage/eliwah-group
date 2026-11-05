@@ -123,7 +123,7 @@ function postUnitBlock(unit, plan, floor) {
        * alone reads as 10% off the price above, which is three times too much. */
       const parts = summary.downParts;
       const after = (m) => (m === 12 ? 'بعد سنة' : m === 24 ? 'بعد سنتين' : `بعد ${iso(m / 12)} سنوات`);
-      lines.push(`🔥 عرض حصري حتى ${postDay(plan.validUntil)}`);
+      if (plan.validUntil) lines.push(`🔥 عرض حصري حتى ${postDay(plan.validUntil)}`);
       lines.push(`💰 مقدم ${iso(pctLabel(parts[0].pct))} — ${iso(postNum(parts[0].amount))} جنيه`);
       for (const p of parts.slice(1)) {
         lines.push(`➕ ${iso(pctLabel(p.pct))} ${after(p.month)} — ${iso(postNum(p.amount))} جنيه`);
@@ -131,8 +131,11 @@ function postUnitBlock(unit, plan, floor) {
       lines.push(`🎁 خصم ${iso(pctLabel(summary.discountRate))} على المبلغ المتبقي`
         + ` (${iso(postNum(summary.remainingBeforeDiscount))} جنيه) — توفير ${iso(postNum(summary.discount))} جنيه`);
       lines.push(`السعر بعد الخصم ${iso(postNum(summary.netPrice))} جنيه`);
-      lines.push(`تقسيط ${iso(summary.years)} سنوات`
+      /* On the current plans the instalments start after delivery, not after
+       * contract. Leaving that out would read as four years from signing. */
+      lines.push(`تقسيط ${iso(summary.years)} سنوات${summary.afterDelivery ? ' بعد الاستلام' : ''}`
         + ` · ${iso(summary.instalmentCount)} قسط ربع سنوي ${iso(postNum(summary.instalmentAmount))} جنيه`);
+      if (summary.afterDelivery) lines.push(`🔑 الاستلام بعد ${iso(CONFIG.deliveryMonths / 12)} سنوات`);
     } else {
       lines.push(`💰 مقدم ${iso(pctLabel(summary.downPct))}`
         + ` — ${iso(postNum(summary.downPayment))} جنيه`);

@@ -412,137 +412,92 @@ check('no unit override is in force', Object.keys(C9.unitOverrides || {}).length
   C9.unitOverrides = saved;
 }
 
+check('EMC delivers in 3 years', G.PROJECTS.find((p) => p.id === 'emc').deliveryMonths === 36);
 check('9MC delivers in 3.5 years', C9.deliveryMonths === 42, `got ${C9.deliveryMonths}`);
-check('9MC maintenance falls one year before delivery',
-  C9.maintenanceDueMonth === C9.deliveryMonths - 12, `${C9.maintenanceDueMonth} vs ${C9.deliveryMonths - 12}`);
-
-const expected = { dp7: [0.07, 7], dp10: [0.10, 8], dp15: [0.15, 9], dp20: [0.20, 10] };
-// Cash has no down payment or term, so it is checked separately below; the
-// exclusive offers have their own section.
-for (const plan of C9.allPlans.filter((p) => !p.cash && !p.validUntil)) {
-  const [pct, years] = expected[plan.id];
-  const { rows, summary } = G.buildSchedule(u9, plan, CONTRACT);
-  const inst = rows.filter((r) => r.instalment);
-  const down = rows.filter((r) => r.down);
-
-  check(`${plan.id}: ${pct * 100}% down`, summary.downPayment === Math.round(u9.price * pct));
-  check(`${plan.id}: ${years * 4} quarterly instalments`, inst.length === years * 4, `got ${inst.length}`);
-  check(`${plan.id}: down + instalments = price`,
-    summary.downPayment + inst.reduce((s, r) => s + r.amount, 0) === u9.price);
-  check(`${plan.id}: rows sum to total payable`,
-    G.scheduleTotal(rows) === summary.totalPayable);
-
-  // Dates: contract, then every 3 months.
-  check(`${plan.id}: first payment is on the contract date`,
-    rows[0].date.getTime() === CONTRACT.getTime());
-  check(`${plan.id}: instalments fall every 3 months from contract`,
-    inst.every((r, i) => r.date.getTime() === G.addMonths(CONTRACT, (i + 1) * 3).getTime()));
-  check(`${plan.id}: maintenance at month 30`,
-    rows.some((r) => r.month === 30 && r.label.startsWith('Maintenance')));
-
-  if (plan.id === 'dp20') {
-    check('dp20: down payment comes in two parts', down.length === 2, `got ${down.length}`);
-    check('dp20: 10% on contract', down[0].amount === Math.round(u9.price * 0.10));
-    check('dp20: 10% one year later', down[1].amount === Math.round(u9.price * 0.10));
-    check('dp20: second part is dated exactly one year on',
-      down[1].date.getTime() === G.addMonths(CONTRACT, 12).getTime());
-  } else {
-    check(`${plan.id}: single down payment`, down.length === 1);
-  }
+for (const p of G.PROJECTS) {
+  check(`${p.id}: maintenance falls one year before delivery`,
+    p.maintenanceDueMonth === p.deliveryMonths - 12, `${p.maintenanceDueMonth} vs ${p.deliveryMonths - 12}`);
 }
 
-/* Cash, both projects. The rates differ per project and are money on the
- * customer's PDF, so they are pinned here deliberately — if someone edits
- * config.js, this is the test that should stop them. */
-console.log('\nCash plans');
-const CASH_RATES = { emc: 0.25, mc9: 0.30 };
-for (const [id, rate] of Object.entries(CASH_RATES)) {
-  const proj = G.PROJECTS.find((p) => p.id === id);
-  const cash = proj.plans.find((p) => p.cash);
-  check(`${id}: has a cash option`, !!cash);
-  check(`${id}: cash discount is ${rate * 100}%`, cash && cash.discount === rate,
-    cash ? `got ${cash.discount * 100}%` : 'no cash plan');
-}
-{
-  G.setProject('mc9');
-  const cash9 = G.cfg().plans.find((p) => p.cash);
-  const { rows, summary } = G.buildSchedule(u9, cash9, CONTRACT);
-  check('9MC cash: price is 70% of list',
-    summary.netPrice === Math.round(u9.price * 0.70), `got ${summary.netPrice}`);
-  check('9MC cash: saving is 30% of list',
-    summary.discount === Math.round(u9.price * 0.30));
-  check('9MC cash: maintenance is on the ORIGINAL price, not the discounted one',
-    summary.maintenance === Math.round(u9.price * G.cfg().maintenanceRate));
-  check('9MC cash: just the payment and the maintenance', rows.length === 2, `got ${rows.length} rows`);
-  check('9MC cash: rows sum to total payable', G.scheduleTotal(rows) === summary.totalPayable);
-  check('9MC cash: maintenance still falls at month 30',
-    rows.some((r) => r.month === 30 && r.label.startsWith('Maintenance')));
-  console.log(`  9MC cash on ${u9.code}: ${summary.netPrice.toLocaleString()} `
-    + `(saves ${summary.discount.toLocaleString()}) + ${summary.maintenance.toLocaleString()} maintenance`);
-  G.setProject('emc');
-}
-
-/* Exclusive offers, from the client's three flyers (2026-10-21). Every figure
- * below is worked by hand on a 1,000,000 unit — the first row is Muhanad's own
- * example — so a change to the engine cannot quietly agree with itself.
- * The discount is off what REMAINS after the down payment and later payments. */
-console.log('\nExclusive offers');
-const OFFERS = {
-  //          parts [amount, month]                          discount  per quarter  net      last day
-  offer10: { parts: [[100000, 0], [100000, 12], [100000, 24]], off: 70000,  per: 15750, net: 930000, ends: '2026-11-15' },
-  offer15: { parts: [[150000, 0], [150000, 12]],               off: 140000, per: 14000, net: 860000, ends: '2026-11-15' },
-  offer20: { parts: [[200000, 0], [200000, 12]],               off: 180000, per: 10500, net: 820000, ends: '2026-10-31' },
+/* The two payment plans, from Muhanad's message of 2026-11-05, the same on both
+ * projects. Every figure below is worked by hand, never read back from the
+ * engine. The discount is off what REMAINS after the down payment and the
+ * payment after one year; the rest is 16 quarterly instalments, the first three
+ * months after DELIVERY. Maintenance is 10% of the original price. */
+console.log('\nPayment plans');
+const PLAN_FIGURES = {
+  //        on a 1,000,000 unit                                   on the 6,400,000 MC924
+  //        parts [amount, month]            off     per    net   parts                 off      per
+  dp15: { parts: [[150000, 0], [150000, 12]], off: 140000, per: 35000, net: 860000,
+          big: { parts: [[960000, 0], [960000, 12]],   off: 896000,  per: 224000 } },
+  dp20: { parts: [[200000, 0], [200000, 12]], off: 180000, per: 26250, net: 820000,
+          big: { parts: [[1280000, 0], [1280000, 12]], off: 1152000, per: 168000 } },
 };
+const TIMING = { emc: { delivery: 36, first: 39, last: 84, maint: 24 },
+                 mc9: { delivery: 42, first: 45, last: 90, maint: 30 } };
 for (const id of ['emc', 'mc9']) {
   G.setProject(id);
   const C = G.cfg();
-  for (const [pid, want] of Object.entries(OFFERS)) {
-    const plan = C.allPlans.find((p) => p.id === pid);
-    check(`${id}: has the ${pid} offer`, !!plan);
-    if (!plan) continue;
-    const { rows, summary } = G.buildSchedule({ price: 1000000 }, plan, CONTRACT);
-    const down = rows.filter((r) => r.down);
-    const inst = rows.filter((r) => r.instalment);
-    check(`${id}/${pid}: payments before the instalments`,
-      JSON.stringify(down.map((r) => [r.amount, r.month])) === JSON.stringify(want.parts),
-      JSON.stringify(down.map((r) => [r.amount, r.month])));
-    check(`${id}/${pid}: discount ${want.off}`, summary.discount === want.off, `got ${summary.discount}`);
-    check(`${id}/${pid}: 40 quarterly instalments`, inst.length === 40, `got ${inst.length}`);
-    check(`${id}/${pid}: every instalment ${want.per}`, inst.every((r) => r.amount === want.per),
-      [...new Set(inst.map((r) => r.amount))].join(','));
-    check(`${id}/${pid}: price after offer ${want.net}`, summary.netPrice === want.net, `got ${summary.netPrice}`);
-    check(`${id}/${pid}: maintenance on the ORIGINAL price`, summary.maintenance === 100000);
-    check(`${id}/${pid}: maintenance at the project's usual month`,
-      rows.some((r) => r.month === C.maintenanceDueMonth && r.label.startsWith('Maintenance')));
-    check(`${id}/${pid}: rows sum to total payable`, G.scheduleTotal(rows) === want.net + 100000,
-      `${G.scheduleTotal(rows)}`);
-    check(`${id}/${pid}: year-two payment dated two years on`,
-      down.every((r) => r.date.getTime() === G.addMonths(CONTRACT, r.month).getTime()));
-    check(`${id}/${pid}: last day ${want.ends}`, plan.validUntil === want.ends);
-    check(`${id}/${pid}: offered on its last day`, G.planIsLive(plan, want.ends));
-    const dayAfter = new Date(Date.parse(want.ends + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-    check(`${id}/${pid}: gone the day after (${dayAfter})`, !G.planIsLive(plan, dayAfter));
+  const T = TIMING[id];
+  check(`${id}: only the two plans, no cash and no offers`,
+    C.plans.map((p) => p.id).join(',') === 'dp15,dp20', C.plans.map((p) => p.id).join(','));
+  check(`${id}: the plans never expire`,
+    C.allPlans.every((p) => G.planIsLive(p, '2099-01-01')));
+
+  for (const [pid, want] of Object.entries(PLAN_FIGURES)) {
+    const plan = C.plans.find((p) => p.id === pid);
+    if (!plan) { check(`${id}: has ${pid}`, false); continue; }
+
+    for (const [unit, w] of [[{ price: 1000000 }, want], [u9, want.big]]) {
+      const tag = `${id}/${pid}/${unit.price}`;
+      const { rows, summary } = G.buildSchedule(unit, plan, CONTRACT);
+      const down = rows.filter((r) => r.down);
+      const inst = rows.filter((r) => r.instalment);
+      const maint = rows.filter((r) => r.label.startsWith('Maintenance'));
+      check(`${tag}: down payment and the payment after one year`,
+        JSON.stringify(down.map((r) => [r.amount, r.month])) === JSON.stringify(w.parts),
+        JSON.stringify(down.map((r) => [r.amount, r.month])));
+      check(`${tag}: discount ${w.off}`, summary.discount === w.off, `got ${summary.discount}`);
+      check(`${tag}: 16 quarterly instalments`, inst.length === 16, `got ${inst.length}`);
+      check(`${tag}: every instalment ${w.per}`, inst.every((r) => r.amount === w.per),
+        [...new Set(inst.map((r) => r.amount))].join(','));
+      check(`${tag}: maintenance is 10% of the ORIGINAL price`,
+        maint.length === 1 && maint[0].amount === unit.price / 10);
+      check(`${tag}: maintenance at month ${T.maint}`, maint[0] && maint[0].month === T.maint);
+      const net = unit.price - w.off;
+      check(`${tag}: rows sum to price less discount plus maintenance`,
+        G.scheduleTotal(rows) === net + unit.price / 10, `${G.scheduleTotal(rows)}`);
+      check(`${tag}: rows sum to total payable`, G.scheduleTotal(rows) === summary.totalPayable);
+      if (unit.price === 1000000) check(`${tag}: price after discount ${want.net}`, summary.netPrice === want.net);
+
+      check(`${tag}: first instalment three months after delivery (month ${T.first})`,
+        inst[0].month === T.first, `got ${inst[0].month}`);
+      check(`${tag}: last instalment four years after delivery (month ${T.last})`,
+        inst.at(-1).month === T.last, `got ${inst.at(-1).month}`);
+      check(`${tag}: instalments every 3 months`,
+        inst.every((r, i) => r.month === T.first + i * 3));
+      check(`${tag}: nothing but maintenance between year one and delivery`,
+        rows.filter((r) => r.month > 12 && r.month <= T.delivery).every((r) => r === maint[0]));
+      check(`${tag}: dates run from the contract date`,
+        rows.every((r) => r.date.getTime() === G.addMonths(CONTRACT, r.month).getTime()));
+      check(`${tag}: first instalment date is printed right`,
+        summary.firstInstalmentDate.getTime() === G.addMonths(CONTRACT, T.first).getTime());
+      check(`${tag}: delivery date is printed right`,
+        summary.deliveryDate.getTime() === G.addMonths(CONTRACT, T.delivery).getTime());
+    }
   }
-  check(`${id}: ordinary plans never expire`,
-    C.allPlans.filter((p) => !p.validUntil).every((p) => G.planIsLive(p, '2099-01-01')));
 }
 G.setProject('emc');
+
+/* An end date still works if one is ever put on a plan: offered on its last
+ * day, gone the next, Cairo time. */
+check('an offer with an end date is live on its last day', G.planIsLive({ validUntil: '2026-11-15' }, '2026-11-15'));
+check('an offer with an end date is gone the day after', !G.planIsLive({ validUntil: '2026-11-15' }, '2026-11-16'));
 /* Cairo midnight, not the phone's. In November Cairo is UTC+2. */
 check('Cairo day: 23:59 on 15 Nov is still the 15th',
   G.cairoToday(new Date('2026-11-15T21:59:00Z')) === '2026-11-15', G.cairoToday(new Date('2026-11-15T21:59:00Z')));
 check('Cairo day: 00:00 on 16 Nov is the 16th',
   G.cairoToday(new Date('2026-11-15T22:00:00Z')) === '2026-11-16', G.cairoToday(new Date('2026-11-15T22:00:00Z')));
-check('Cairo day: 31 Oct ends at Cairo midnight',
-  G.cairoToday(new Date('2026-10-31T21:59:00Z')) === '2026-10-31'
-  && G.cairoToday(new Date('2026-10-31T22:00:00Z')) === '2026-11-01');
-/* The plan list the app shows on a given day. */
-{
-  const emc = G.PROJECTS.find((p) => p.id === 'emc');
-  const on = (day) => emc.allPlans.filter((p) => G.planIsLive(p, day)).map((p) => p.id).join(',');
-  check('21 Oct: all three offers offered', on('2026-10-21') === 'dp10,dp15,dp20,dp25,offer10,offer15,offer20,cash', on('2026-10-21'));
-  check('1 Nov: the gold 20% offer has gone', on('2026-11-01') === 'dp10,dp15,dp20,dp25,offer10,offer15,cash', on('2026-11-01'));
-  check('16 Nov: back to the standard plans', on('2026-11-16') === 'dp10,dp15,dp20,dp25,cash', on('2026-11-16'));
-}
 
 console.log('\nDate handling');
 check('month-end clamps (31 Jan + 1 month -> 28 Feb 2027)',
@@ -599,11 +554,11 @@ for (const unit of units) {
         summary.downPayment + instalments.reduce((s, r) => s + r.amount, 0) === unit.price - offOffer);
       check(`${unit.code} / ${plan.id}: last instalment absorbs rounding`,
         Math.abs(instalments.at(-1).amount - summary.instalmentAmount) < instalments.length);
-      check(`${unit.code} / ${plan.id}: instalments every 3 months`,
-        instalments.every((r, i) => r.month === (i + 1) * 3));
+      check(`${unit.code} / ${plan.id}: instalments every 3 months from delivery`,
+        instalments.every((r, i) => r.month === 36 + (i + 1) * 3));
     }
-    check(`${unit.code} / ${plan.id}: maintenance at month 18`,
-      rows.some((r) => r.month === 18 && r.label.startsWith('Maintenance')));
+    check(`${unit.code} / ${plan.id}: maintenance at month 24`,
+      rows.some((r) => r.month === 24 && r.label.startsWith('Maintenance')));
   }
 }
 
@@ -758,13 +713,14 @@ const prefetchChecks = (async () => {
 
 /* worked example, printed so it can be eyeballed against a real offer */
 const sample = units.find((u) => u.code === 'C313');
-const plan = G.CONFIG.plans.find((p) => p.id === 'dp10');
+const plan = G.CONFIG.plans.find((p) => p.id === 'dp15');
 const { summary } = G.buildSchedule(sample, plan);
 console.log(`\nWorked example — C313, ${plan.label}`);
 console.log(`  unit price      ${summary.originalPrice.toLocaleString()}`);
-console.log(`  down payment    ${summary.downPayment.toLocaleString()}  (10%)`);
-console.log(`  ${summary.instalmentCount} quarterly x  ${summary.instalmentAmount.toLocaleString()}  over ${summary.years} years`);
-console.log(`  maintenance     ${summary.maintenance.toLocaleString()}  (10%, month 18)`);
+for (const p of summary.downParts) console.log(`  ${p.label.padEnd(22)}${p.amount.toLocaleString()}  (month ${p.month})`);
+console.log(`  discount        ${summary.discount.toLocaleString()}  (20% of the remaining ${summary.remainingBeforeDiscount.toLocaleString()})`);
+console.log(`  ${summary.instalmentCount} quarterly x  ${summary.instalmentAmount.toLocaleString()}  from ${summary.firstInstalmentDate.toDateString()}`);
+console.log(`  maintenance     ${summary.maintenance.toLocaleString()}  (10%, month 24)`);
 console.log(`  total payable   ${summary.totalPayable.toLocaleString()}`);
 
 /* The prefetch checks are async, so the summary has to wait for them — printing

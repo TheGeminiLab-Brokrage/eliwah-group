@@ -590,12 +590,19 @@ const offerEnds = (plan) => {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
-/** "15% after 1 year · 20% off the rest · until 15 Nov" — an offer's terms on one line. */
+/** "15% after 1 year · 20% off the rest · 4 years after delivery" — a plan's
+ *  terms on one line, with "until 15 Nov" when it is an offer with an end date. */
 function offerTerms(plan) {
   const later = plan.downSchedule.filter((p) => p.month > 0)
     .map((p) => `${pctLabel(p.pct)} after ${p.month / 12} year${p.month === 12 ? '' : 's'}`);
-  return [...later, `${pctLabel(plan.remainingDiscount)} off the rest`, `until ${offerEnds(plan)}`].join(' · ');
+  return [...later, `${pctLabel(plan.remainingDiscount)} off the rest`,
+    ...(plan.afterDelivery ? [`${plan.years} years after delivery`] : []),
+    ...(plan.validUntil ? [`until ${offerEnds(plan)}`] : [])].join(' · ');
 }
+
+/** "16 payments over 4 years, from 05 Feb 2030" — when the instalments run. */
+const instalmentSpan = (s) => `${s.instalmentCount} payments over ${s.years} years`
+  + (s.afterDelivery ? `, from ${fmtDate(s.firstInstalmentDate)}` : '');
 
 /** "100,000 at year 1 and 100,000 at year 2" — the payments after the down payment. */
 const laterPayments = (summary) => summary.downParts.filter((p) => p.month > 0)
@@ -613,11 +620,10 @@ function renderScheduleCards(plan, summary) {
      into one "down payment" the flyer never calls it. */
   const onContract = (s) => s.downParts.filter((p) => p.month === 0).reduce((t, p) => t + p.amount, 0);
   const cards = plan.remainingDiscount
-    ? [['Price after offer', fmt(summary.netPrice),
+    ? [['Price after discount', fmt(summary.netPrice),
         `saves ${fmt(summary.discount)} · ${pctLabel(summary.discountRate)} off the remaining ${fmt(summary.remainingBeforeDiscount)}`],
        ['Down payment', fmt(onContract(summary)), `on contract, then ${laterPayments(summary)}`],
-       ['Quarterly instalment', fmt(summary.instalmentAmount),
-        `${summary.instalmentCount} payments over ${summary.years} years`],
+       ['Quarterly instalment', fmt(summary.instalmentAmount), instalmentSpan(summary)],
        ['Total payable', fmt(summary.totalPayable),
         `including ${pctLabel(CONFIG.maintenanceRate)} maintenance`, true]]
     : plan.cash
@@ -653,7 +659,8 @@ function renderSchedule() {
   t.innerHTML = '';
   $('schedNote').textContent =
     `Dates run from the contract date, ${fmtDate(summary.contractDate)} — the day this proposal is made. `
-    + `Delivery ${CONFIG.deliveryMonths / 12} years from contract. `
+    + `Delivery ${CONFIG.deliveryMonths / 12} years from contract`
+    + (summary.afterDelivery ? `, ${fmtDate(summary.deliveryDate)}; instalments start three months later. ` : '. ')
     + `Percentages are of the ${fmt(summary.originalPrice)} ${CONFIG.currency} `
     + `${offerUnit().combined ? 'combined price' : 'unit price'}.`;
 
@@ -711,7 +718,7 @@ function renderSchedule() {
   if (summary.discount) {
     const tr = el('tr');
     tr.appendChild(el('td', 'yr', '—'));
-    tr.appendChild(el('td', null, plan.cash ? 'Cash discount applied' : 'Offer discount applied'));
+    tr.appendChild(el('td', null, plan.cash ? 'Cash discount applied' : 'Discount applied'));
     tr.appendChild(el('td', null, plan.cash
       ? `${pctLabel(plan.discount)} off ${fmt(summary.originalPrice)}`
       : `${pctLabel(summary.discountRate)} off the remaining ${fmt(summary.remainingBeforeDiscount)}`));

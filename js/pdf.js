@@ -498,6 +498,9 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
       ['Type', unit.type],
       ['Indoor area', `${unit.area} m²`],
       ['Price per m²', unit.meterPrice ? fmtMoney(unit.meterPrice) : '—'],
+      /* The list price, before any plan discount, so the customer sees what the
+       * discount in the box beside it comes off (Muhanad, 2026-11-05). */
+      ['Price before discount', fmtMoney(unit.price)],
     ];
     facts.forEach(([k, v], i) => {
       const yy = y + i * 11;
@@ -520,7 +523,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
   doc.setFont('helvetica', 'normal').setFontSize(9);
   setText(doc, [255, 255, 255]);
   doc.text(plan.cash ? 'PRICE AFTER CASH DISCOUNT'
-    : plan.remainingDiscount ? 'PRICE AFTER OFFER DISCOUNT'
+    : plan.remainingDiscount ? 'PRICE AFTER DISCOUNT'
       : unit.combined ? 'TOTAL COMBINED PRICE' : 'TOTAL UNIT PRICE', bx + 10, y + 2);
   doc.setFont('helvetica', 'bold').setFontSize(22);
   const headline = fmt(summary.netPrice);
@@ -587,7 +590,7 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
   /* Headline figures first, then the detail — the same order as the app, and
    * the order a customer asks the questions in. */
   const cards = plan.remainingDiscount
-    ? [['PRICE AFTER OFFER', fmt(summary.netPrice),
+    ? [['PRICE AFTER DISCOUNT', fmt(summary.netPrice),
         `saves ${fmt(summary.discount)} · ${pctLabel(summary.discountRate)} off the remaining`],
        ['DOWN PAYMENT', fmt(summary.downParts[0].amount),
         /* "+ 492,000 at years 1 & 2" when the later payments match, which keeps
@@ -600,7 +603,8 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
             : `on contract + ${later.map((p) => `${fmt(p.amount)} at year ${p.month / 12}`).join(', ')}`;
         })()],
        ['QUARTERLY INSTALMENT', fmt(summary.instalmentAmount),
-        `${summary.instalmentCount} payments over ${summary.years} years`],
+        `${summary.instalmentCount} payments`
+          + (summary.afterDelivery ? ` from ${fmtDate(summary.firstInstalmentDate)}` : ` over ${summary.years} years`)],
        ['TOTAL PAYABLE', fmt(summary.totalPayable),
         `incl. ${pctLabel(CONFIG.maintenanceRate)} maintenance`, true]]
     : plan.cash
@@ -641,47 +645,47 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
     doc.text(sub, cx + 5, 58.5);
   });
 
-  /* Two tables side by side: the longest plan is 40 quarterly instalments plus
-   * a two-part down payment and maintenance = 43 rows, which will not fit in
-   * one column. Widths are sized so BOTH tables plus the gutter fit inside the
-   * margins — 2 x TABLE_W + GUTTER must stay under PW - 2M (265mm), or the
-   * right-hand percentages fall off the page. */
+  /* One table across the whole page, drawn like a sheet (Muhanad, 2026-11-05,
+   * after Main Marks and Najm): a dark header row, every row shaded, one
+   * lighter and the next darker, no hairlines, and a frame round the lot.
+   * The down payments carry a brand bar on the left, the maintenance an amber
+   * one, so the shading still alternates. Maintenance closes the schedule
+   * (scheduleByYear puts it last), then the total. A schedule too long for the
+   * page runs onto a "continued" page with the header repeated. */
   const COLS = [
-    { w: 12, label: 'Year' },
-    { w: 33, label: 'Installment' },
-    { w: 25, label: 'Date' },
-    { w: 26, label: `Amount (${CONFIG.currency})`, num: true },
-    { w: 12, label: '%', num: true },
-    { w: 15, label: 'Yearly %', num: true },
+    { w: 26, label: 'Year' },
+    { w: 72, label: 'Installment' },
+    { w: 44, label: 'Date' },
+    { w: 47, label: `Amount (${CONFIG.currency})`, num: true },
+    { w: 34, label: '%', num: true },
+    { w: 42, label: 'Yearly %', num: true },
   ];
-  const TABLE_W = COLS.reduce((s, c) => s + c.w, 0);   // 123
-  const GUTTER = 17;
-  const ROW_H = 5.2;
-  const HEAD_H = 6;
-  const colX = [M, M + TABLE_W + GUTTER];
+  const TABLE_W = COLS.reduce((s, c) => s + c.w, 0);   // 265 = PW - 2M
+  const ROW_H = 5.9;
+  const HEAD_H = 7;
+  const ROW_A = [247, 251, 252], ROW_B = [229, 240, 244];
+  const BOTTOM = PH - 18;                               // clear of the footer rule
   let headY = 65;
-  // Leave the footer rule clear; nothing may run under it.
-  let maxRows = Math.floor((PH - 18 - (headY + HEAD_H)) / ROW_H);
 
-  /** x of a column's left edge, and of its right edge for the numeric ones. */
-  const cellX = (x, i) => x + COLS.slice(0, i).reduce((s, c) => s + c.w, 0);
-
-  const drawHead = (x, yy) => {
-    setFill(doc, [10, 58, 72]);                       // --brand-ink
-    doc.roundedRect(x, yy, TABLE_W, HEAD_H, 1, 1, 'F');
-    doc.setFont('helvetica', 'bold').setFontSize(6.2);
-    setText(doc, [255, 255, 255]);
-    COLS.forEach((c, i) => {
-      const left = cellX(x, i);
-      doc.text(c.label.toUpperCase(), c.num ? left + c.w - 2 : left + 2, yy + 4,
-        { align: c.num ? 'right' : 'left' });
-    });
+  /** x of a column's left edge. */
+  const cellX = (i) => M + COLS.slice(0, i).reduce((s, c) => s + c.w, 0);
+  const put = (i, text, yy) => {
+    const c = COLS[i];
+    doc.text(text, c.num ? cellX(i) + c.w - 4 : cellX(i) + 4, yy, { align: c.num ? 'right' : 'left' });
   };
 
-  /* Flatten the year blocks into rows, remembering where each block starts and
-   * ends so the Year and Yearly % cells can be printed once per block. jsPDF
-   * has no rowspan, so a block that straddles the column break reprints its
-   * label at the top of the next column and prints its total wherever it ends. */
+  const drawHead = (yy) => {
+    setFill(doc, [10, 58, 72]);                       // --brand-ink
+    doc.rect(M, yy, TABLE_W, HEAD_H, 'F');
+    doc.setFont('helvetica', 'bold').setFontSize(7);
+    setText(doc, [255, 255, 255]);
+    COLS.forEach((c, i) => put(i, c.label.toUpperCase(), yy + 4.7));
+  };
+  const frame = (top, bottom) => {
+    setDraw(doc, [10, 58, 72]); doc.setLineWidth(0.35);
+    doc.rect(M, top, TABLE_W, bottom - top, 'S');
+  };
+
   /* Percentages are of the ORIGINAL price, not the discounted one. On a cash
    * plan the discount and the maintenance are both quoted against the list
    * price, so basing the column on the net price would print maintenance as
@@ -694,64 +698,76 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
     }));
   }
 
-  let col = 0, rowIdx = 0, yy = headY + HEAD_H + 3.8;
-  drawHead(colX[0], headY);
+  drawHead(headY);
+  let yy = headY + HEAD_H, n = 0, topOfPage = true;
   for (const r of flat) {
-    if (rowIdx >= maxRows) {
-      col++; rowIdx = 0; yy = headY + HEAD_H + 3.8;
-      if (col >= colX.length) {
-        footer(doc, unit, page);
-        doc.addPage(); page++;
-        header(doc, 'Payment Schedule (continued)', plan.label);
-        sectionTitle(doc, 'Full schedule', 34);
-        headY = 46;
-        maxRows = Math.floor((PH - 18 - (headY + HEAD_H)) / ROW_H);
-        col = 0; yy = headY + HEAD_H + 3.8;
-      }
-      drawHead(colX[col], headY);
+    if (yy + ROW_H > BOTTOM) {
+      frame(headY, yy);
+      footer(doc, unit, page);
+      doc.addPage(); page++;
+      header(doc, 'Payment Schedule (continued)', plan.label);
+      sectionTitle(doc, 'Full schedule', 34);
+      headY = 46;
+      drawHead(headY);
+      yy = headY + HEAD_H; n = 0; topOfPage = true;
     }
-    const x = colX[col];
-    const isMaint = r.label.startsWith('Maintenance');
-
-    // Tint the rows that are not routine instalments, so the eye finds them.
-    if (r.down || isMaint) {
-      setFill(doc, r.down ? [234, 248, 251] : [253, 249, 236]);
-      doc.rect(x, yy - 3.6, TABLE_W, ROW_H, 'F');
+    const base = yy + 4.1;
+    setFill(doc, n % 2 ? ROW_B : ROW_A);
+    doc.rect(M, yy, TABLE_W, ROW_H, 'F');
+    if (r.down || r.maintenance) {
+      setFill(doc, r.down ? BRAND : [214, 160, 40]);
+      doc.rect(M, yy, 1.4, ROW_H, 'F');
     }
 
-    // Year label: on the block's first row, or at the top of a fresh column.
-    if (r.first || rowIdx === 0) {
-      doc.setFont('helvetica', 'bold').setFontSize(6.4);
+    // Year label: on the block's first row, or again at the top of a new page.
+    if ((r.first || topOfPage) && r.block.label) {
+      doc.setFont('helvetica', 'bold').setFontSize(7.6);
       setText(doc, [10, 58, 72]);
-      doc.text(r.block.label.replace('On contract', 'Contract'), cellX(x, 0) + 2, yy);
+      put(0, r.block.label.replace('On contract', 'Contract'), base);
     }
 
-    doc.setFont('helvetica', r.down || isMaint ? 'bold' : 'normal').setFontSize(7.2);
-    setText(doc, isMaint ? BRAND_DARK : INK);
-    doc.text(r.label, cellX(x, 1) + 2, yy);
+    const strong = r.down || r.maintenance;
+    doc.setFont('helvetica', strong ? 'bold' : 'normal').setFontSize(8.4);
+    setText(doc, r.maintenance ? BRAND_DARK : INK);
+    put(1, r.maintenance ? `${r.label} — ${r.note.toLowerCase()}` : r.label, base);
 
-    doc.setFont('helvetica', 'normal').setFontSize(7.2);
+    doc.setFont('helvetica', 'normal').setFontSize(8.4);
     setText(doc, MUTED);
-    doc.text(fmtDate(r.date), cellX(x, 2) + 2, yy);
+    put(2, fmtDate(r.date), base);
 
-    doc.setFont('helvetica', r.down || isMaint ? 'bold' : 'normal');
+    doc.setFont('helvetica', strong ? 'bold' : 'normal');
     setText(doc, INK);
-    doc.text(fmt(r.amount), cellX(x, 3) + COLS[3].w - 2, yy, { align: 'right' });
+    put(3, fmt(r.amount), base);
 
-    doc.setFont('helvetica', 'normal').setFontSize(6.8);
+    doc.setFont('helvetica', 'normal').setFontSize(8);
     setText(doc, MUTED);
-    doc.text(fmtPct(r.pct), cellX(x, 4) + COLS[4].w - 2, yy, { align: 'right' });
+    put(4, fmtPct(r.pct), base);
 
     if (r.last) {
-      doc.setFont('helvetica', 'bold').setFontSize(6.8);
+      doc.setFont('helvetica', 'bold').setFontSize(8);
       setText(doc, BRAND_DARK);
-      doc.text(fmtPct(r.block.pct), cellX(x, 5) + COLS[5].w - 2, yy, { align: 'right' });
+      put(5, fmtPct(r.block.pct), base);
     }
-
-    setDraw(doc, [238, 243, 246]); doc.setLineWidth(0.15);
-    doc.line(x, yy + 1.6, x + TABLE_W, yy + 1.6);
-    yy += ROW_H; rowIdx++;
+    yy += ROW_H; n++; topOfPage = false;
   }
+
+  // The total, on the dark band, inside the frame.
+  if (yy + ROW_H + 1 > BOTTOM) {
+    frame(headY, yy);
+    footer(doc, unit, page);
+    doc.addPage(); page++;
+    header(doc, 'Payment Schedule (continued)', plan.label);
+    headY = 46; drawHead(headY); yy = headY + HEAD_H;
+  }
+  setFill(doc, [10, 58, 72]);
+  doc.rect(M, yy, TABLE_W, ROW_H + 1, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(8.6);
+  setText(doc, [255, 255, 255]);
+  put(1, 'Total payable', yy + 4.6);
+  put(3, fmt(summary.totalPayable), yy + 4.6);
+  put(4, fmtPct((summary.totalPayable / summary.originalPrice) * 100), yy + 4.6);
+  yy += ROW_H + 1;
+  frame(headY, yy);
   footer(doc, unit, page);
 
   /* ---------- 7. terms ---------- */
@@ -769,15 +785,19 @@ async function buildOfferPDF(selection, plan, floor, contractDate = new Date()) 
     ] : []),
     `Delivery is ${CONFIG.deliveryMonths / 12} years from the date of contract.`,
     `Maintenance is ${pctLabel(CONFIG.maintenanceRate)} of the original unit price, payable one year before delivery.`,
-    `Instalments are payable quarterly, beginning three months after the contract date of ${fmtDate(contractDate)}.`,
+    summary.afterDelivery
+      ? `Instalments are payable quarterly, beginning three months after delivery: the first on `
+        + `${fmtDate(summary.firstInstalmentDate)}, counting from the contract date of ${fmtDate(contractDate)}.`
+      : `Instalments are payable quarterly, beginning three months after the contract date of ${fmtDate(contractDate)}.`,
     plan.cash
       ? `The cash price reflects a ${pctLabel(plan.discount)} discount on the original unit price. Maintenance is calculated on the original price.`
       : plan.remainingDiscount
-      ? `Exclusive offer: ${plan.blurb}. The ${pctLabel(plan.remainingDiscount)} discount applies only to the `
+      ? `${plan.validUntil ? 'Exclusive offer' : 'This plan'}: ${plan.blurb}. The ${pctLabel(plan.remainingDiscount)} discount applies only to the `
         + `${fmt(summary.remainingBeforeDiscount)} ${CONFIG.currency} remaining after the down payment and the later `
         + `payment${summary.downParts.length > 2 ? 's' : ''}, and saves ${fmt(summary.discount)} ${CONFIG.currency}. `
-        + `Maintenance is calculated on the original price. The offer is available until the end of `
-        + `${new Date(...plan.validUntil.split('-').map((n, i) => (i === 1 ? n - 1 : +n))).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+        + 'Maintenance is calculated on the original price.'
+        + (plan.validUntil ? ` The offer is available until the end of `
+          + `${new Date(...plan.validUntil.split('-').map((n, i) => (i === 1 ? n - 1 : +n))).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '')
       : (plan.blurb
         ? `This plan is ${plan.blurb}.`
         : `This plan is ${pctLabel(plan.down)} down payment with the balance over ${plan.years} years.`),
