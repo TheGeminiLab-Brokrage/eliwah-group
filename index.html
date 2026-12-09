@@ -1,28 +1,225 @@
 <!doctype html>
-<html lang="en" class="x-arrive">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Projects</title>
-<!-- one appearance, Night (build 7); data-night keeps apply-config from changing the bar colour -->
+<!-- after the viewport line, or a phone still measures 980 px wide here. 9 Dec 2026 (his word: "the preview should be in a phone view"): a computer sees the app in this phone; a real
+     phone opens the app itself (its share sheet and downloads work outside a frame) -->
+<script>try{if(window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches&&!/[?&]frame=1/.test(location.search))location.replace('login.html')}catch(e){}</script>
+<title>Eliwah Group Sales</title>
 <meta name="theme-color" content="#070B15" data-night>
-<meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
 <link rel="stylesheet" href="css/brand.css?v=12">
-<link rel="stylesheet" href="css/eliwah.css?v=12">
-<link rel="stylesheet" href="css/mm.css?v=12">
-<!-- the mark crossing paints in the FIRST frame, so the hand-over from the sign-in never flashes -->
-<script>try{if(!sessionStorage.getItem('app.cross'))document.documentElement.classList.remove('x-arrive');else document.documentElement.classList.add('no-rise')}catch(e){document.documentElement.classList.remove('x-arrive')}</script>
+<!-- ------------------------------------------------------------------
+     The demo in a phone. The REAL app runs inside the frame (an iframe of
+     this same folder) at an iPhone's 390 x 844, so every media query, tap
+     and animation is the one a sales agent's phone gets. Beside it: Day /
+     Night, switched live inside the phone (Eliwah build 2). On a phone, the
+     frame is dropped and the app fills the screen.
+     ------------------------------------------------------------------ -->
+<style>
+  :root {
+    --page: #05080F; --navy: #061D5A; --lime: #A8D957; --white: #fff;
+    --soft: rgba(255, 255, 255, .68); --dim: rgba(255, 255, 255, .46); --edge: rgba(255, 255, 255, .12);
+    --screen-w: 390px; --screen-h: 844px; --bezel: 13px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--white); font: 400 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  body { display: flex; align-items: center; justify-content: center; gap: 72px; overflow: hidden;
+    background: radial-gradient(ellipse 70% 60% at 62% 45%, rgba(6, 29, 90, .55) 0%, rgba(6, 29, 90, 0) 70%), var(--page); }
+
+  /* ---- the words beside the phone ---- */
+  .side { width: 320px; display: flex; flex-direction: column; gap: 22px; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .side img.logo { width: 156px; height: auto; display: block; margin-bottom: 6px; }
+  .eyebrow { margin: 0; font-size: 9.5px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--lime); line-height: 1.9; }
+  .side h1 { margin: 0; font: 500 34px/1.12 var(--script); font-variant-numeric: lining-nums; text-wrap: balance; }
+  .side h1 b { font-weight: 500; font-style: italic; color: var(--lime); }
+  .side p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--soft); }
+  .card { padding: 14px 16px; border: 1px solid var(--edge); border-radius: 16px; background: rgba(255, 255, 255, .035); font-size: 12.5px; line-height: 1.8; }
+  .card .k { display: block; margin-bottom: 4px; font-size: 9px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--lime); }
+  .card b { font-weight: 600; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+  .seg button { height: 34px; border: 0; border-radius: 9px; background: none; color: var(--soft); font: 500 12px var(--font); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--lime); }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { font: 500 12px var(--font); color: var(--white); cursor: pointer; padding: 11px 16px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid var(--edge); }
+  .btn:hover { border-color: rgba(255, 255, 255, .3); }
+  .btn.main { background: #fff; color: var(--navy); border-color: #fff; }
+  .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  .foot { font-size: 10.5px; color: var(--dim); letter-spacing: .04em; }
+
+  /* ---- the phone ---- */
+  .stage { flex: none; }
+  .phone { position: relative; width: calc(var(--screen-w) + 2 * var(--bezel)); height: calc(var(--screen-h) + 2 * var(--bezel));
+    padding: var(--bezel); border-radius: 64px; background: #0c0c0e;
+    box-shadow: 0 0 0 2px #2b2b30, 0 0 0 5px #111114, 0 50px 110px rgba(0, 0, 0, .75), inset 0 0 0 1px #000; transform-origin: 50% 50%; }
+  .phone::before, .phone::after { content: ''; position: absolute; width: 4px; border-radius: 2px; background: #26262b; }
+  .phone::before { left: -7px; top: 190px; height: 64px; box-shadow: 0 84px 0 #26262b; }
+  .phone::after { right: -7px; top: 250px; height: 98px; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 51px; overflow: hidden; background: #070B15; display: flex; flex-direction: column; }
+  .status { position: relative; z-index: 3; flex: none; height: 50px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 32px 0 40px; font-size: 15px; font-weight: 600; color: #fff; background: #070B15; transition: background-color .35s, color .35s; }
+  .status svg { display: block; }
+  .screen.locked .status { background: transparent; color: #fff; }
+  .screen.locked .status > span:first-child { visibility: hidden; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 35px; border-radius: 20px; background: #000; z-index: 4; }
+  iframe { flex: 1 1 auto; width: 100%; border: 0; display: block; background: #070B15; }
+  .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .85); z-index: 3; pointer-events: none; }
+
+  /* ---- the lock screen: their own night render, tap to open the app ---- */
+  .lock { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding-top: 96px; width: 100%;
+    cursor: pointer; border: 0; font: inherit; color: #fff; background: #050A18;
+    transition: transform .55s cubic-bezier(.6, 0, .3, 1), opacity .55s ease; }
+  .lock .wallpaper { position: absolute; inset: 0; background: center 40% / cover no-repeat; }
+  .lock .wallpaper::after { content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(3, 7, 18, .55) 0%, rgba(3, 7, 18, .15) 38%, rgba(3, 7, 18, .25) 60%, rgba(3, 7, 18, .85) 100%); }
+  .lock > :not(.wallpaper) { position: relative; z-index: 1; }
+  .lock .lk { width: 14px; height: 18px; opacity: .9; }
+  .lock .date { margin-top: 10px; font-size: 17px; font-weight: 500; color: rgba(255, 255, 255, .92); }
+  .lock .time { font-size: 86px; font-weight: 400; line-height: 1; letter-spacing: -.03em; margin-top: 2px; }
+  .lock .wall { position: absolute; left: 0; right: 0; bottom: 118px; display: flex; flex-direction: column; align-items: center; gap: 22px; pointer-events: none; }
+  .lock .wall .st { width: 30px; height: 38px; fill: var(--lime); filter: drop-shadow(0 0 12px rgba(168, 217, 87, .55)); }
+  .lock .wall .logo { width: 132px; height: auto; opacity: .95; }
+  .lock .hint { position: absolute; bottom: 42px; left: 0; right: 0; text-align: center; font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, .82); animation: hintPulse 2.4s ease-in-out infinite; }
+  @keyframes hintPulse { 50% { opacity: .45; } }
+  .lock.away { transform: translateY(-100%); opacity: .4; pointer-events: none; }
+  .lock.gone { display: none; }
+
+  /* ---- a narrow window on a computer (9 Dec, his word: "make the demo in a phone preview"): the phone alone, in the middle ---- */
+  @media (max-width: 900px) { .side { display: none; } body { justify-content: center; } }
+  /* ---- on a real phone (a touch screen), the app IS the screen ---- */
+  @media (max-width: 500px) and (pointer: coarse) {
+    body { display: block; background: var(--page); }
+    .side { display: none; }
+    .phone { width: 100vw; height: 100dvh; padding: 0; border-radius: 0; box-shadow: none; background: var(--page); transform: none !important; }
+    .phone::before, .phone::after, .status, .island, .home { display: none; }
+    .screen { border-radius: 0; }
+    .lock { padding-top: 76px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .lock .hint { animation: none; } }
+</style>
 </head>
-<body class="is-projects">
-<!-- arriving from the sign-in (build 5): the big Eliwah Group logo is painted in the FIRST frame, exactly where the sign-in left it, so the hand-over never blinks -->
-<script>try{var e=JSON.parse(sessionStorage.getItem('app.cross')||'null');if(e&&e.logo&&e.rect){var d=document.createElement('div');d.className='vlogo';d.setAttribute('aria-hidden','true');d.style.cssText='left:'+e.rect.l+'px;top:'+e.rect.t+'px;width:'+e.rect.w+'px;height:'+e.rect.h+'px';d.innerHTML=e.logo;document.body.appendChild(d)}}catch(x){}</script>
-<div id="app"></div>
+<body>
+
+<section class="side" aria-label="About this demo">
+  <img class="logo" id="sideLogo" src="" alt="">
+  <p class="eyebrow" id="eyebrow"></p>
+  <h1 id="headline"></h1>
+  <p id="howto"></p>
+  <div class="card">
+    <span class="k">Demo sign-in</span>
+    Email <b id="demoEmail"></b><br>
+    Password <b id="demoCode"></b>
+  </div>
+  <div class="btns">
+    <button class="btn main" type="button" id="goProject"></button>
+    <button class="btn" type="button" id="restart">Start again</button>
+  </div>
+  <p class="foot" id="foot"></p>
+</section>
+
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="screen locked" id="screen">
+      <div class="island" aria-hidden="true"></div>
+      <div class="status" id="status" aria-hidden="true">
+        <span>9:41</span>
+        <span style="display:flex;gap:6px;align-items:center">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4 7a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" stroke-opacity=".5"/><rect x="2" y="2" width="20" height="9" rx="2" fill="currentColor"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="currentColor" fill-opacity=".5"/></svg>
+        </span>
+      </div>
+      <iframe id="app" src="about:blank" title="The sales app"></iframe>
+      <button class="lock" id="lock" type="button" aria-label="Open the sales app">
+        <span class="wallpaper" id="wallpaper" aria-hidden="true"></span>
+        <svg class="lk" viewBox="0 0 14 18" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><rect x="1" y="8" width="12" height="9" rx="2.2" fill="#fff" stroke="none"/><path d="M3.6 8V5.4a3.4 3.4 0 0 1 6.8 0V8"/></svg>
+        <span class="date" id="date">Saturday 21 November</span>
+        <span class="time">9:41</span>
+        <span class="wall" aria-hidden="true">
+          <svg class="st" viewBox="-1 -1 2 2"><path id="wallMark" d=""/></svg>
+          <img class="logo" id="wallLogo" src="" alt="">
+        </span>
+        <span class="hint" id="hint"></span>
+      </button>
+      <div class="home" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
 <script src="js/config.js?v=12"></script>
-<script src="js/core.js?v=12"></script>
-<script src="js/projects.js?v=12"></script>
+<script>
+(function () {
+  'use strict';
+  var B = CONFIG.brand, P = CONFIG.projects[0], D = CONFIG.demo || {}, U = (CONFIG.users || [])[0] || {};
+  var $ = function (id) { return document.getElementById(id); };
+  document.title = (B.short || B.name) + ' Sales';
+  $('sideLogo').src = B.logo; $('sideLogo').alt = B.name; $('wallLogo').src = B.logo;
+  $('wallMark').setAttribute('d', B.mark);
+  $('wallpaper').style.backgroundImage = 'url(' + P.card + ')';
+  $('eyebrow').textContent = 'The ' + (B.short || B.name) + ' sales app · ' + CONFIG.projects.map(function (x) { return x.name; }).join(' · ');
+  $('headline').innerHTML = D.headline || ('Sign in, choose ' + P.name + ', and watch <b>each card light its part of the project</b>.');
+  $('howto').textContent = D.howto || '';
+  $('demoEmail').textContent = U.email || ''; $('demoCode').textContent = U.code || '';
+  $('goProject').textContent = 'Go to ' + P.name;
+  $('foot').textContent = 'Demo · ' + B.name + ' · build ' + CONFIG.build;
+  $('hint').textContent = 'Tap to open ' + (B.short || B.name) + ' Sales';
+  var phone = $('phone'), app = $('app'), lock = $('lock'), screen = $('screen'), status = $('status');
+
+  /* fit the whole phone in the window; the app inside keeps its 390 px */
+  function fit() {
+    if (window.matchMedia('(max-width: 500px) and (pointer: coarse)').matches) { phone.style.transform = ''; return; }
+    var side = window.innerWidth > 900 ? 420 : 32;
+    var s = Math.min(1, (window.innerHeight - 48) / phone.offsetHeight, (window.innerWidth - side) / phone.offsetWidth);
+    phone.style.transform = 'scale(' + Math.max(0.5, s).toFixed(3) + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  /* one appearance, Night (build 7): nothing to switch; an old saved choice is forgotten */
+  try { localStorage.removeItem('eliwah.theme'); } catch (e) { /* nothing kept */ }
+
+  /* a phone has no scrollbar: hide the desktop one inside the frame, or it
+     takes 15 px off the app's width and the app lays out for 375 px */
+  app.addEventListener('load', function () {
+    try {
+      var d = app.contentDocument;
+      var st = d.createElement('style');
+      st.textContent = 'html{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}';
+      d.head.appendChild(st);
+    } catch (e) { /* not the same origin: leave it */ }
+  });
+
+  try { $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { /* keep */ }
+
+  /* the app is not loaded until the phone is opened, so its own sign-in
+     entrance plays in front of the viewer, not behind the lock */
+  function open(page) {
+    /* the frame's own colour (#070B15, the app's dark navy) is what the opening
+       starts on (build 5): clear anything a page left on it */
+    app.style.background = '';
+    app.src = page;
+    if (lock.classList.contains('away')) return;
+    lock.classList.add('away');
+    screen.classList.remove('locked');
+    setTimeout(function () { lock.classList.add('gone'); }, 600);
+  }
+  /* back to the locked phone, signed out, as a new viewer finds it (Day / Night is kept) */
+  function relock() {
+    try { localStorage.removeItem('app.session'); sessionStorage.clear(); } catch (e) { /* nothing kept */ }
+    app.src = 'about:blank';
+    lock.classList.remove('away', 'gone');
+    screen.classList.add('locked');
+  }
+  lock.addEventListener('click', function () { open('login.html'); });
+  $('restart').addEventListener('click', relock);
+  $('goProject').addEventListener('click', function () { open('project.html?p=' + encodeURIComponent(P.id)); });
+})();
+</script>
 </body>
 </html>

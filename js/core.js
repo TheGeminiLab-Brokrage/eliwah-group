@@ -126,7 +126,7 @@
     var h = N.el('header', 'hdr top');
     var card = N.el('div', 'hdr-card');
     var home = N.el('a', 'hdr-mark brandmark');
-    home.href = 'index.html';
+    home.href = 'projects.html';
     home.setAttribute('aria-label', CONFIG.brand.name + ', projects');
     home.appendChild(N.inlineSvg(CONFIG.brand.logo, 'brand-logo'));
     card.appendChild(home);
@@ -195,9 +195,9 @@
       me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'
     };
     /* build 12 (9 Dec 2026, his word: "My activity, have this tab work, but we will add it soon ... we will link the
-       database later"): the three go where Main Marks' go (index.html, my.html, my.html#profile). */
+       database later"): the three go where Main Marks' go (the projects page, My activity, its Profile part). */
     var here = /my\.html$/.test(location.pathname) ? (location.hash === '#profile' ? 'me' : 'pulse') : 'offer';
-    [['offer', 'Quick offer', 'index.html'], ['pulse', 'My activity', 'my.html'], ['me', 'Profile', 'my.html#profile']].forEach(function (b) {
+    [['offer', 'Quick offer', 'projects.html'], ['pulse', 'My activity', 'my.html'], ['me', 'Profile', 'my.html#profile']].forEach(function (b) {
       var k = N.el('a', 'sb-btn');
       k.href = b[2];
       if (b[0] === here) k.setAttribute('aria-current', 'page');

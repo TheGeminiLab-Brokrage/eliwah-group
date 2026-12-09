@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" class="x-arrive">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Projects</title>
+<!-- one appearance, Night (build 7); data-night keeps apply-config from changing the bar colour -->
+<meta name="theme-color" content="#070B15" data-night>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="css/brand.css?v=12">
+<link rel="stylesheet" href="css/eliwah.css?v=12">
+<link rel="stylesheet" href="css/mm.css?v=12">
+<!-- the mark crossing paints in the FIRST frame, so the hand-over from the sign-in never flashes -->
+<script>try{if(!sessionStorage.getItem('app.cross'))document.documentElement.classList.remove('x-arrive');else document.documentElement.classList.add('no-rise')}catch(e){document.documentElement.classList.remove('x-arrive')}</script>
+</head>
+<body class="is-projects">
+<!-- arriving from the sign-in (build 5): the big Eliwah Group logo is painted in the FIRST frame, exactly where the sign-in left it, so the hand-over never blinks -->
+<script>try{var e=JSON.parse(sessionStorage.getItem('app.cross')||'null');if(e&&e.logo&&e.rect){var d=document.createElement('div');d.className='vlogo';d.setAttribute('aria-hidden','true');d.style.cssText='left:'+e.rect.l+'px;top:'+e.rect.t+'px;width:'+e.rect.w+'px;height:'+e.rect.h+'px';d.innerHTML=e.logo;document.body.appendChild(d)}}catch(x){}</script>
+<div id="app"></div>
+<script src="js/config.js?v=12"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/projects.js?v=12"></script>
+</body>
+</html>

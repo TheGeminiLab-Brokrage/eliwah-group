@@ -21,14 +21,14 @@
   var q = new URLSearchParams(location.search);
   var p = CONFIG.projects.filter(function (x) { return x.id === q.get('p') && !x.soon; })[0];
   /* fail closed: an unknown project (or one not yet opened) is not guessed at */
-  if (!p) { location.replace('index.html'); return; }
+  if (!p) { location.replace('projects.html'); return; }
   var line = p.lines.filter(function (l) { return l.id === q.get('line'); })[0] || null;
 
   document.title = p.name + (line ? ' · ' + line.name : '') + ' — ' + CONFIG.brand.name;
   var SVG = 'http://www.w3.org/2000/svg';
   var st = p.stage;
   var app = document.getElementById('app');
-  var crumbs = [{ label: 'Projects', href: 'index.html' }, { label: p.name, href: line ? 'project.html?p=' + p.id : null }];
+  var crumbs = [{ label: 'Projects', href: 'projects.html' }, { label: p.name, href: line ? 'project.html?p=' + p.id : null }];
   if (line) { crumbs.push({ label: line.name }); document.body.classList.add('is-line'); }
   app.appendChild(N.header(crumbs));
 

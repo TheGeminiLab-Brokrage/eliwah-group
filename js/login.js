@@ -13,7 +13,7 @@
   function nextPage() {
     var raw = new URLSearchParams(location.search).get('next') || '';
     if (/^[a-z0-9\-]+\.html(\?[^#]*)?$/i.test(raw)) return raw;
-    return 'index.html';
+    return 'projects.html';
   }
   if (N.auth.current()) { location.replace(nextPage()); return; }
 
