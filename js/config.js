@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 12,
+  build: 13,
 
   brand: {
     name: 'Eliwah Group',
@@ -46,10 +46,27 @@ var CONFIG = {
     /* 9 Dec 2026, his word: "remove the manager account that is in the link" — one demo account, the sales agent */
     { email: 'sales@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Agent', role: 'sales' }
   ],
+  /* Main Marks' roles (mainmarks-app js/config.js), the same words and the same rights, since build 13 */
   roles: {
-    sales: { label: 'Sales agent' },
-    sales_manager: { label: 'Sales manager' }
+    sales:         { label: 'Sales agent',   canOffer: true,  canSeeTeam: false, canSeeAll: false },
+    sales_manager: { label: 'Sales manager', canOffer: true,  canSeeTeam: true,  canSeeAll: false },
+    director:      { label: 'Director',      canOffer: true,  canSeeTeam: true,  canSeeAll: true },
+    cco:           { label: 'CCO',           canOffer: false, canSeeTeam: true,  canSeeAll: true },
+    admin:         { label: 'Admin',         canOffer: false, canSeeTeam: false, canSeeAll: true }
   },
+
+  /* STORE:START */
+  /* THE STORE (build 13, 9 Dec 2026, his word: "create a new Supabase account where we will have the account for
+     Eliwah Group"): Supabase account eliwahsalesapp@gmail.com, organization Eliwah Group, project eliwah-sales.
+     Main Marks' own database, copied table for table (Eliwah App/db/). Where this block is present, people sign in
+     as themselves (accounts made by the admin, no sign-up) and every offer and entry is saved under their name.
+     `key` is the PUBLIC key: safe in a public file, because the database hands a stranger nothing (its rules).
+     No other key ever goes here. login.html?store=demo switches one browser back to the demo accounts. */
+  store: {
+    url: 'https://ibcmfkdngcilojqpdnvz.supabase.co',
+    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImliY21ma2RuZ2NpbG9qcXBkbnZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTU4NzksImV4cCI6MjExMjM5MTg3OX0.Y--BqEESFVr7uq7u4pLu-xmXAGiwJ7SbbJ-b3GMKGZY'
+  },
+  /* STORE:END */
 
   demo: {
     headline: 'Sign in, choose a project, and watch <b>each card light its floors</b>.',

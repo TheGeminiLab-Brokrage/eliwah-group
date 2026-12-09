@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
-<link rel="stylesheet" href="css/brand.css?v=12">
+<link rel="stylesheet" href="css/brand.css?v=13">
 <!-- ------------------------------------------------------------------
      The demo in a phone. The REAL app runs inside the frame (an iframe of
      this same folder) at an iPhone's 390 x 844, so every media query, tap
@@ -111,8 +111,8 @@
   <p class="eyebrow" id="eyebrow"></p>
   <h1 id="headline"></h1>
   <p id="howto"></p>
-  <div class="card">
-    <span class="k">Demo sign-in</span>
+  <div class="card" id="demoCard">
+    <span class="k" id="demoK">Demo sign-in</span>
     Email <b id="demoEmail"></b><br>
     Password <b id="demoCode"></b>
   </div>
@@ -152,7 +152,7 @@
   </div>
 </div>
 
-<script src="js/config.js?v=12"></script>
+<script src="js/config.js?v=13"></script>
 <script>
 (function () {
   'use strict';
@@ -166,6 +166,15 @@
   $('headline').innerHTML = D.headline || ('Sign in, choose ' + P.name + ', and watch <b>each card light its part of the project</b>.');
   $('howto').textContent = D.howto || '';
   $('demoEmail').textContent = U.email || ''; $('demoCode').textContent = U.code || '';
+  /* build 13: on the store people sign in with the account the admin gave them; the demo account does not work
+     there, so the card says so instead of showing it (login.html?store=demo still opens the demo) */
+  var onStore = !!(CONFIG.store && CONFIG.store.url);
+  try { if (localStorage.getItem('mm.store') === 'demo') onStore = false; } catch (e) { /* the store */ }
+  if (onStore) {
+    $('demoK').textContent = 'Sign in';
+    $('demoCard').lastChild.textContent = '';
+    $('demoCard').innerHTML = '<span class="k">Sign in</span>Use the work email and password your admin gave you.';
+  }
   $('goProject').textContent = 'Go to ' + P.name;
   $('foot').textContent = 'Demo · ' + B.name + ' · build ' + CONFIG.build;
   $('hint').textContent = 'Tap to open ' + (B.short || B.name) + ' Sales';

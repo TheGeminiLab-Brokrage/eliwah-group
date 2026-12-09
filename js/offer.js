@@ -179,8 +179,8 @@
       var c = { ctx: ctx, pl: current.pl, s: current.s };
       var made = {};
       askAudience(function (who) {
-        if (who.format === 'post') { openPost(c, who); return; }
-        deliver(made[who.lang], offerText(c, who.lang), note);
+        if (who.format === 'post') { openPost(c, who, sent(c, who, 'post')); return; }
+        deliver(made[who.lang], offerText(c, who.lang), note, sent(c, who, 'pdf'));
       }, { start: function (lang) { return makePdf(c, lang).then(function (r) { made[lang] = r; return r; }); } });
     });
     detail.appendChild(actions);
@@ -269,17 +269,45 @@
 
   /* the offer PDF leaves the app (Main Marks deliver): a phone shares the file through its own sheet (the text is
      copied first, WhatsApp often drops it); a laptop opens WhatsApp with the text and saves the PDF to attach */
-  function deliver(made, text, note) {
+  /* BUILD 13: THE OFFER LEFT THE APP, so it is saved to the store (Main Marks js/lineflow.js sent(), js/auth.js
+     offerLeaving / offerLeft / offerNotSent). One function, called with 'start' just before a phone's share sheet
+     opens, 'ok' when the offer went, 'no' when the agent closed the sheet. A special request names its company
+     (or sends a new name to the admin for approval); a general broadcast names none. Several units offered as one
+     are one send. Nothing happens without the store or without a signed-in person. */
+  function sent(c, who, channel) {
+    var A = root.MM && MM.auth;
+    if (!A || !A.offerLeaving || !(A.real && A.real()) || !root.ELI.storeCode) return function () {};
+    var ctx = c.ctx, u = ctx.u, p = ctx.p, list = u.multi ? u.units : [u], P = (root.PRICES || {})[p.id] || {};
+    var product = (root.ELI.PRODUCT || {})[ctx.l.id] || ctx.l.name;
+    var facts = list.map(function (x) {
+      var raw = String(x.code).toUpperCase();
+      return { c: root.ELI.storeCode(p.id, raw), t: product, b: p.name, f: ctx.pl.name, a: x.m2 > 0 ? x.m2 : undefined, v: P[raw] > 0 ? P[raw] : undefined };
+    });
+    var key = facts.map(function (x) { return x.c + ':' + p.plans + '-' + c.pl.id; }).sort().join('+');
+    var row = { company: who.audience === 'broker' ? who.company : null, propose: !!(who.audience === 'broker' && who.isNew), product: product,
+      channel: channel, unit: u.multi ? null : facts[0].c, area: u.multi ? null : u.m2, value: ctx.price || null, key: key, units: facts };
+    var ref = null;
+    return function (stage) {
+      if (stage === 'start') { ref = A.offerLeaving(row); return; }
+      if (stage === 'no') { if (A.offerNotSent) A.offerNotSent(ref); ref = null; return; }
+      if (!ref) ref = A.offerLeaving(row);
+      A.offerLeft(ref); ref = null;
+    };
+  }
+  function deliver(made, text, note, leave) {
+    leave = leave || function () {};
     var file = null;
     try { if (made) file = new File([made.blob], made.name, { type: 'application/pdf' }); } catch (e) { file = null; }
     copyText(text);
     if (file && handheld() && canShare({ files: [file] })) {
       var payload = canShare({ files: [file], text: text }) ? { files: [file], text: text } : { files: [file] };
-      navigator.share(payload).then(function () { note.textContent = 'Offer PDF shared. The text is copied too, in case WhatsApp drops it.'; },
-        function (e) { if (e && e.name === 'AbortError') { note.textContent = 'Not sent.'; return; } saveFile(file); note.textContent = 'The share sheet did not open, so the PDF is saved and the text copied.'; });
+      leave('start');
+      navigator.share(payload).then(function () { leave('ok'); note.textContent = 'Offer PDF shared. The text is copied too, in case WhatsApp drops it.'; },
+        function (e) { if (e && e.name === 'AbortError') { leave('no'); note.textContent = 'Not sent.'; return; } leave('ok'); saveFile(file); note.textContent = 'The share sheet did not open, so the PDF is saved and the text copied.'; });
       return;
     }
     try { root.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(text), '_blank', 'noopener'); } catch (e) {}
+    leave('ok');
     if (file) { saveFile(file); note.textContent = 'WhatsApp opened with the text. The offer PDF is downloaded: attach it there.'; }
     else note.textContent = 'WhatsApp opened with the text. The offer PDF could not be made.';
   }
@@ -313,8 +341,59 @@
     var inp = el('input', 'q-select q-who-in');
     inp.id = 'qWhoIn'; inp.type = 'text'; inp.placeholder = 'Type the brokerage company'; inp.autocomplete = 'off';
     co.appendChild(inp);
-    co.appendChild(el('span', 'q-who-note', (CONFIG.brand.short || 'Eliwah') + '’s brokerage list will fill this once it is sent. Type the company for now.'));
+    /* BUILD 13, ON THE STORE (Main Marks build 127): the company is one on the admin's list, or a name sent to the
+       admin for approval (after three wrong spellings, not any more). Off the store: typed, as before. */
+    var A = root.MM && MM.auth, STORE = !!(A && A.real && A.real() && A.companyList);
+    var names = STORE ? (A.companyList() || []).map(function (x) { return typeof x === 'string' ? x : x.name; }).filter(Boolean) : [];
+    var fresh = null, drop = el('ul', 'q-who-list'); drop.hidden = true; drop.setAttribute('role', 'listbox');
+    co.appendChild(drop);
+    var coNote = el('span', 'q-who-note', STORE ? 'Loading the companies…' : (CONFIG.brand.short || 'Eliwah') + '’s brokerage list will fill this once it is sent. Type the company for now.');
+    co.appendChild(coNote);
+    var newNote = el('p', 'q-who-note'); newNote.hidden = true; co.appendChild(newNote);
     card.appendChild(co);
+    function listed(v) { var w = String(v || '').trim().toLowerCase(); for (var i = 0; i < names.length; i++) if (names[i].trim().toLowerCase() === w) return names[i]; return null; }
+    function matches() {
+      var q = inp.value.trim();
+      if (!q) return names.slice(0, 30);
+      if (A.nameFind || root.MM.nameFind) {
+        var idx = names.map(function (n, i) { return i; });
+        return (root.MM.nameFind)(idx, q.toLowerCase(), function (i) { return names[i]; }).map(function (x) { return names[x.item !== undefined ? x.item : x]; }).slice(0, 30);
+      }
+      return names.filter(function (n) { return n.toLowerCase().indexOf(q.toLowerCase()) === 0; }).slice(0, 30);
+    }
+    function paintDrop(open) {
+      if (!STORE) return;
+      drop.textContent = '';
+      var typed = inp.value.trim(), m = matches();
+      if (!open || (m.length === 1 && m[0] === typed)) { drop.hidden = true; return; }
+      m.forEach(function (n) {
+        var li = el('li', 'q-who-item', n); li.setAttribute('role', 'option');
+        li.addEventListener('pointerdown', function (e) { e.preventDefault(); fresh = null; inp.value = n; newNote.hidden = true; drop.hidden = true; check(); });
+        drop.appendChild(li);
+      });
+      if (typed.length >= 2 && !listed(typed)) {
+        if (A.mayPropose()) {
+          var add = el('li', 'q-who-item q-who-new', 'Not on the list? Send “' + typed + '” to the admin for approval'); add.setAttribute('role', 'option');
+          add.addEventListener('pointerdown', function (e) {
+            e.preventDefault(); fresh = typed; drop.hidden = true;
+            newNote.hidden = false; newNote.textContent = '“' + typed + '” goes to the admin for approval. If it is a listed company spelled differently, it counts against you: ' + A.wrongNames() + ' of 3 so far.';
+            check();
+          });
+          drop.appendChild(add);
+        } else drop.appendChild(el('li', 'q-who-none', '“' + typed + '” is not on the company list. Choose a listed company, or ask the admin to add it.'));
+      }
+      drop.hidden = !drop.children.length;
+    }
+    if (STORE) {
+      inp.addEventListener('focus', function () { paintDrop(true); });
+      inp.addEventListener('input', function () { if (fresh !== null && inp.value.trim() !== fresh) { fresh = null; newNote.hidden = true; } paintDrop(true); });
+      inp.addEventListener('blur', function () { setTimeout(function () { drop.hidden = true; }, 150); });
+      (A.loadCompanies ? A.loadCompanies() : Promise.resolve(names)).then(function (a) {
+        names = (a || []).map(function (x) { return typeof x === 'string' ? x : x.name; }).filter(Boolean);
+        coNote.textContent = names.length ? names.length + ' companies on the admin’s list.' : 'The admin has not added any company yet. Type the name to send it for approval.';
+        check();
+      }, function () { coNote.textContent = 'The companies could not be loaded. Check your connection, then open this again.'; });
+    }
 
     function choiceRow(title, cls) {
       var bx = el('div', 'q-who-fmt' + (cls ? ' ' + cls : ''));
@@ -386,7 +465,8 @@
     function check() {
       var waitPdf = pending[lang] && format === 'pdf';
       go2.textContent = waitPdf ? 'Preparing the offer PDF…' : format === 'post' ? 'Make the post' : 'Continue to WhatsApp';
-      go2.disabled = !!waitPdf || !audience || !format || (audience === 'broker' && !inp.value.trim());
+      go2.disabled = !!waitPdf || !audience || !format || (audience === 'broker' && !inp.value.trim()) ||
+        (STORE && audience === 'broker' && !listed(inp.value) && fresh !== inp.value.trim());
     }
     inp.addEventListener('input', check);
     function close() {
@@ -399,7 +479,8 @@
     dim.addEventListener('click', close);
     document.addEventListener('keydown', onKey);
     go2.addEventListener('click', function () {
-      var who = { audience: audience, company: audience === 'broker' ? inp.value.trim() : null, format: format, lang: lang };
+      var who = { audience: audience, company: audience === 'broker' ? ((STORE && listed(inp.value)) || inp.value.trim()) : null, format: format, lang: lang };
+      if (STORE && audience === 'broker' && !listed(inp.value)) who.isNew = true;
       try { sessionStorage.setItem(AUD_KEY, JSON.stringify(who)); } catch (e) {}
       close();
       then(who);
@@ -553,7 +634,8 @@
 
   function readAgent() { var a = null; try { a = JSON.parse(localStorage.getItem(AGENT_KEY) || 'null'); } catch (e) {} return a || { on: false, name: agentName(), phone: '' }; }
   function saveAgent(a) { try { localStorage.setItem(AGENT_KEY, JSON.stringify(a)); } catch (e) {} }
-  function openPost(c, who) {
+  function openPost(c, who, leave) {
+    leave = leave || function () {};
     var ctx = c.ctx, agent = readAgent(), file = null, fileUrl = null, lang = who.lang === 'ar' ? 'ar' : 'en';
     var inc = (CONFIG.incentives || {})[ctx.p.plans];
     var box = el('div', 'q q-who q-post');
@@ -617,15 +699,18 @@
       var copied = copyText(ta.value);
       if (file && handheld() && canShare({ files: [file] })) {
         var payload = canShare({ files: [file], text: ta.value }) ? { files: [file], text: ta.value } : { files: [file] };
+        leave('start');
         navigator.share(payload).then(function () {
+          leave('ok');
           note.textContent = copied ? 'Sent to the share sheet. If WhatsApp shows the picture without the text, paste it: it is copied.' : 'Sent to the share sheet.';
         }, function (e) {
-          if (e && e.name === 'AbortError') { note.textContent = 'Not sent.'; return; }
-          saveFile(file); note.textContent = 'The share sheet did not open, so the picture was saved and the text copied.';
+          if (e && e.name === 'AbortError') { leave('no'); note.textContent = 'Not sent.'; return; }
+          leave('ok'); saveFile(file); note.textContent = 'The share sheet did not open, so the picture was saved and the text copied.';
         });
         return;
       }
       try { root.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(ta.value), '_blank', 'noopener'); } catch (e) {}
+      leave('ok');
       if (file) { saveFile(file); note.textContent = 'WhatsApp opened with the text. The picture is saved: attach it there.'; }
     });
     function close() {

@@ -414,5 +414,5 @@ function unshape(text) {
 
 var api = { forPdf: forPdf, unshape: unshape, shapeArabic: shapeArabic, visualOrder: visualOrder, hasArabic: hasArabic };
 if (typeof module === 'object' && module.exports) module.exports = api;
-else { root.ELI = root.ELI || {}; root.ELI.arabic = api; }
+else { root.ELI = root.ELI || {}; root.ELI.arabic = api; root.MM = root.MM || {}; root.MM.arabic = api; }   /* MM.arabic: Main Marks' report (my.html) */
 }(typeof window !== 'undefined' ? window : globalThis));

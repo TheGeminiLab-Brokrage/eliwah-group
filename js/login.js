@@ -10,6 +10,13 @@
   var N = window.APP, el = N.el;
   document.documentElement.classList.remove('x-arrive');
 
+  /* build 13 (Main Marks build 124): the store is the app. login.html?store=demo switches this one browser to the
+     demo accounts (for a pitch, and the walk scripts), and login.html?store=real switches it back. */
+  (function () {
+    var want = new URLSearchParams(location.search).get('store');
+    try { if (want === 'demo') localStorage.setItem('mm.store', 'demo'); else if (want === 'real') localStorage.removeItem('mm.store'); } catch (e) { /* stays as it was */ }
+  }());
+
   function nextPage() {
     var raw = new URLSearchParams(location.search).get('next') || '';
     if (/^[a-z0-9\-]+\.html(\?[^#]*)?$/i.test(raw)) return raw;
@@ -66,7 +73,9 @@
 
   /* the demo accounts, only while the team list is the stand-in one */
   var note = document.getElementById('demonote');
-  if (CONFIG.usersDemo) {
+  /* build 13: on the store, people sign in as themselves: no demo accounts are offered (Main Marks build 124) */
+  var onStore = !!(window.MM && MM.auth && MM.auth.real && MM.auth.real());
+  if (CONFIG.usersDemo && !onStore) {
     note.hidden = false;
     var list = el('div', 'demo-accounts');
     CONFIG.users.forEach(function (u) {
@@ -92,9 +101,15 @@
     e.preventDefault();
     why.hidden = true;
     /* a refusal is instant: animating a wrong password makes it feel like a slow line */
-    var r = N.auth.signIn(who.value, code.value);
-    if (!r.ok) { fail(r.why); code.select(); return; }
-    accepted();
+    /* the store answers a moment later (a promise); the demo at once */
+    var busy = false;
+    if (busy) return;
+    busy = true; go.disabled = true;
+    Promise.resolve(N.auth.signIn(who.value, code.value)).then(function (r) {
+      busy = false; go.disabled = false;
+      if (!r.ok) { fail(r.why); code.select(); return; }
+      accepted();
+    }, function () { busy = false; go.disabled = false; fail('No connection. Signing in needs the internet.'); });
   });
 
   /* Accepted (build 6; the logo's journey to the centre is "closing", below):

@@ -76,11 +76,20 @@
 
   /* ---- the session (DEMO: this browser only) ------------------------ */
   var KEY = 'app.session';
+  /* build 13: THE STORE. Where config names one (CONFIG.store) and js/mm/auth.js is on the page, Main Marks' own
+     sign-in runs: the person signs in with the email and password the admin gave him, and his name, role and team
+     come from the database. The session is Main Marks' (mm.session.v1), so My activity (my.html, Main Marks' page)
+     and these pages are signed in as the same person. Without a store: the demo accounts below, as before. */
+  var MMA = function () { return window.MM && MM.auth && MM.auth.real && MM.auth.real() ? MM.auth : null; };
   N.auth = {
     current: function () {
+      var a = MMA();
+      if (a) { var s = a.current(); return s ? { email: s.email, name: s.name, role: s.role, id: s.id, team: s.team, real: true } : null; }
       try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
     },
     signIn: function (who, code) {
+      var a = MMA();
+      if (a) return a.signIn({ who: who, code: code });   /* a promise of { ok, session } | { ok: false, why } */
       who = String(who || '').trim().toLowerCase();
       if (!who || !code) return { ok: false, why: 'Enter your work email and password.' };
       var u = (CONFIG.users || []).filter(function (x) { return x.email === who; })[0];
@@ -89,11 +98,19 @@
       try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private window: this page only */ }
       return { ok: true, session: s };
     },
-    signOut: function () { try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ } }
+    signOut: function () {
+      var a = MMA();
+      if (a) a.signOut();
+      try { localStorage.removeItem(KEY); } catch (e) { /* nothing kept */ }
+    }
   };
 
   /* every page but the sign-in: no session, no page */
   N.guard = function () {
+    /* build 13: on the store, Main Marks' own guard (js/mm/auth.js require): it sends the admin to admin.html (her
+       one page), checks the account is still on, and notes that the person opened the app */
+    var a = MMA();
+    if (a && a.require) return !!a.require();
     if (N.auth.current()) return true;
     var here = location.pathname.split('/').pop() + location.search;
     location.replace('login.html?next=' + encodeURIComponent(here));
@@ -197,7 +214,10 @@
     /* build 12 (9 Dec 2026, his word: "My activity, have this tab work, but we will add it soon ... we will link the
        database later"): the three go where Main Marks' go (the projects page, My activity, its Profile part). */
     var here = /my\.html$/.test(location.pathname) ? (location.hash === '#profile' ? 'me' : 'pulse') : 'offer';
-    [['offer', 'Quick offer', 'projects.html'], ['pulse', 'My activity', 'my.html'], ['me', 'Profile', 'my.html#profile']].forEach(function (b) {
+    /* build 13: a manager's second tab is Team Pulse (manager.html), as in Main Marks; a sales agent's My activity */
+    var me0 = N.auth.current() || {}, LEAD = /^(sales_manager|director|cco)$/.test(me0.role || '');
+    var PULSE = LEAD ? 'manager.html' : 'my.html';
+    [['offer', 'Quick offer', 'projects.html'], ['pulse', LEAD ? 'Team Pulse' : 'My activity', PULSE], ['me', 'Profile', PULSE + '#profile']].forEach(function (b) {
       var k = N.el('a', 'sb-btn');
       k.href = b[2];
       if (b[0] === here) k.setAttribute('aria-current', 'page');
@@ -211,7 +231,9 @@
     plus.type = 'button';
     plus.setAttribute('aria-label', 'Record an orientation, a workshop, a meeting, a reservation or a contract');
     plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    plus.addEventListener('click', function () { N.record(); });
+    /* build 13: on the store the + is Main Marks' own: it opens Record on My activity (my.html#record), where it saves.
+       Off the store (the demo), the Record sheet here, which says it is available soon. */
+    plus.addEventListener('click', function () { if (window.MM && MM.auth && MM.auth.real && MM.auth.real()) location.href = LEAD ? 'manager.html' : 'my.html#record'; else N.record(); });   /* a manager records from Team Pulse's own + */
     var wrap = N.el('div', 'sbar-wrap');
     wrap.appendChild(bar);
     wrap.appendChild(plus);

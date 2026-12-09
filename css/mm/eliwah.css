@@ -1,0 +1,11 @@
+/* ELIWAH GROUP: Main Marks' My activity (css/mm/manager.css + haze.css, its own layout) in Eliwah's CI (build 13).
+   His rule: the client's own colours and fonts in every view. Night navy ground, white text, lime the one accent,
+   Montserrat (Eliwah's fact sheets). Loaded last. */
+:root {
+  --bg: #070B15; --card: #10172A; --edge: rgba(255, 255, 255, .12); --ink: #fff;
+  --mut: rgba(255, 255, 255, .72); --faint: rgba(255, 255, 255, .52);
+  --acc: #A8D957; --never: rgba(255, 255, 255, .14);
+}
+body { font-family: Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); }
+html[lang="ar"] body { font-family: "IBM Plex Sans Arabic", Montserrat, "Segoe UI", Tahoma, sans-serif; }
+.when { color: #070B15; }
