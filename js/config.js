@@ -43,8 +43,8 @@ var CONFIG = {
   /* DEMO accounts, until Eliwah Group sends the sales team */
   usersDemo: true,
   users: [
-    { email: 'sales@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Agent', role: 'sales' },
-    { email: 'manager@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Manager', role: 'sales_manager' }
+    /* 9 Dec 2026, his word: "remove the manager account that is in the link" — one demo account, the sales agent */
+    { email: 'sales@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Agent', role: 'sales' }
   ],
   roles: {
     sales: { label: 'Sales agent' },
