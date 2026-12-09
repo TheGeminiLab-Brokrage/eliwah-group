@@ -1,252 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="x-arrive">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eliwah Group — Offer Generator</title>
-
-<!-- Installable: the sales team adds this to the phone home screen and it
-     opens full-screen, without the browser chrome eating half the plan. -->
-<link rel="manifest" href="site.webmanifest">
-<meta name="theme-color" content="#0b7e99">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Eliwah Offers">
-<!-- iOS ignores the manifest icons and reads this instead. -->
-<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
-
-<link rel="stylesheet" href="css/styles.css">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Projects</title>
+<!-- one appearance, Night (build 7); data-night keeps apply-config from changing the bar colour -->
+<meta name="theme-color" content="#070B15" data-night>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="css/brand.css?v=12">
+<link rel="stylesheet" href="css/eliwah.css?v=12">
+<link rel="stylesheet" href="css/mm.css?v=12">
+<!-- the mark crossing paints in the FIRST frame, so the hand-over from the sign-in never flashes -->
+<script>try{if(!sessionStorage.getItem('app.cross'))document.documentElement.classList.remove('x-arrive');else document.documentElement.classList.add('no-rise')}catch(e){document.documentElement.classList.remove('x-arrive')}</script>
 </head>
-<body>
-
-<header>
-  <div class="head-in">
-    <img class="mark" src="assets/logo-eliwah.png" alt="Eliwah Group" width="457" height="260">
-    <div>
-      <div class="head-title" id="headTitle">Offer Generator</div>
-      <div class="head-sub" id="headSub">Select a project to begin</div>
-    </div>
-    <div class="head-spacer"></div>
-    <div class="sync" id="sync">
-      <span class="dot"></span>
-      <span id="syncText">Loading inventory&hellip;</span>
-      <button id="refresh" disabled>Refresh</button>
-    </div>
-  </div>
-</header>
-
-<div class="wrap">
-
-  <div id="warnings" class="banner hidden"></div>
-
-  <section class="step">
-    <div class="step-head">
-      <span class="step-num">1</span>
-      <h2>Choose a project</h2>
-      <span class="step-hint">Pick the project you want to check inventory for.</span>
-    </div>
-    <div class="projects" id="projects"></div>
-  </section>
-
-  <!-- Search by budget. Revealed with the floor step, because "this project"
-       has no meaning until a project is chosen — and the scope switch inside it
-       is what opens the search out to both. Collapsed, so an agent who already
-       knows the clinic never scrolls past it. See js/afford.js. -->
-  <section class="step hidden" id="budgetStep">
-    <button class="budget-cta" id="budgetOpen" type="button" aria-expanded="false">
-      <span class="bc-text">
-        <b>Customer has a budget in mind?</b>
-        <i>Find every clinic that fits it</i>
-      </span>
-      <span class="bc-mark" aria-hidden="true">+</span>
-    </button>
-
-    <div id="budgetBody" hidden>
-      <div class="budget">
-        <label>
-          <span class="lab">Cash available now</span>
-          <span class="money">
-            <input id="inDown" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="1,000,000">
-            <span class="cur">EGP</span>
-          </span>
-          <span class="hint">Pays the down payment on contract.</span>
-        </label>
-        <label>
-          <span class="lab">Budget per month</span>
-          <span class="money">
-            <input id="inMonthly" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="40,000">
-            <span class="cur">EGP</span>
-          </span>
-          <span class="hint" id="qHint"></span>
-        </label>
-      </div>
-
-      <div class="refine">
-        <!-- Scope. Defaults to the project already chosen; "Both" pulls the
-             other inventory on demand, so opening the app costs nothing. -->
-        <div class="seg" id="scopeSeg">
-          <button type="button" data-scope="this" class="on">This project</button>
-          <button type="button" data-scope="both">Both projects</button>
-        </div>
-        <select id="inFloorSel"></select>
-        <select id="inSort">
-          <option value="area-desc">Biggest clinic first</option>
-          <option value="monthly">Lowest monthly first</option>
-          <option value="price">Cheapest first</option>
-          <option value="price-desc">Most expensive first</option>
-        </select>
-      </div>
-
-      <p class="bnote" id="scopeNote" hidden></p>
-
-      <div class="tally" id="tally" hidden>
-        <span class="big" id="tallyBig">—</span>
-        <span class="of" id="tallyOf"></span>
-      </div>
-      <div class="hits" id="hits"></div>
-      <button class="more" id="btnMore" type="button" hidden></button>
-      <p class="stretch" id="stretch" hidden></p>
-      <div class="nothing" id="nothing" hidden></div>
-    </div>
-  </section>
-
-  <section class="step hidden" id="floorStep">
-    <div class="step-head">
-      <span class="step-num">2</span>
-      <h2>Choose a floor</h2>
-      <span class="step-hint" id="floorHint"></span>
-    </div>
-    <div class="floors" id="floors"></div>
-  </section>
-
-  <section class="step hidden" id="planStep">
-    <div class="step-head">
-      <span class="step-num">3</span>
-      <h2>Choose a clinic</h2>
-      <span class="step-hint">Click a green room on the plan, or pick from the list. Pick more than one to offer them combined.</span>
-    </div>
-    <!-- The running selection. Populated by renderPicked(); it is the only thing
-         standing between an agent and issuing a two-clinic offer by mistake. -->
-    <div class="picked hidden" id="picked"></div>
-    <div class="plan-grid">
-      <div>
-        <div class="plan-wrap" id="planWrap">
-          <img id="planImg" alt="Floor plan">
-          <svg id="planSvg" viewBox="0 0 1461 1169" preserveAspectRatio="xMidYMid meet"></svg>
-          <div class="pop" id="pop"></div>
-        </div>
-        <!-- Square swatches: rooms are shaded outlines now, not dots. -->
-        <div class="legend">
-          <span><i style="background:#1f9d63"></i>Available</span>
-          <span><i style="background:#e8ab00"></i>Reserved</span>
-          <span><i style="background:#d13c33"></i>Sold</span>
-          <span><i style="background:#c3ced6"></i>Not released</span>
-          <span><i style="background:#12a8cb;outline:2px solid #0a3a48;outline-offset:-2px"></i>In this offer</span>
-        </div>
-      </div>
-      <div class="card">
-        <div class="units-head">
-          <span class="units-count" id="unitsCount"></span>
-          <select id="sortBy" aria-label="Sort clinics">
-            <option value="clinic">Clinic no.</option>
-            <option value="price">Price: low to high</option>
-            <option value="priceDesc">Price: high to low</option>
-            <option value="area">Area: small to large</option>
-            <option value="areaDesc">Area: large to small</option>
-          </select>
-        </div>
-        <div class="units" id="units"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="step hidden" id="detailStep">
-    <div class="step-head">
-      <span class="step-num">4</span>
-      <h2>Payment plan</h2>
-      <span class="step-hint">Instalments are quarterly.</span>
-    </div>
-    <div class="card detail">
-      <div class="detail-top" id="detailTop"></div>
-      <div class="plans" id="plans"></div>
-      <div class="sched-cards" id="schedCards"></div>
-      <div class="sched-note" id="schedNote"></div>
-      <div class="sched-wrap"><table id="sched"></table></div>
-      <div class="actions">
-        <!-- Shown only where the browser can actually put a file in the share
-             sheet; app.js unhides it and demotes Download to secondary. -->
-        <button class="btn hidden" id="share">Send on WhatsApp</button>
-        <button class="btn" id="download">Download PDF offer</button>
-        <!-- The other way an offer leaves the app: a listing post for a broker
-             group, rather than a document for one customer. See js/post.js. -->
-        <button class="btn ghost" id="postBtn">WhatsApp post</button>
-        <span class="note" id="downloadNote"></span>
-      </div>
-    </div>
-  </section>
-
-</div>
-
-<!-- The post sheet. Markup lives here rather than being built in JS so the
-     layout is styleable, and it costs nothing until it is opened. -->
-<div class="sheet hidden" id="postSheet">
-  <div class="sheet-bg" data-post-close></div>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="postTitle">
-    <div class="sheet-head">
-      <h3 id="postTitle">WhatsApp post</h3>
-      <button class="sheet-x" type="button" data-post-close aria-label="Close">&times;</button>
-    </div>
-    <p class="sheet-sub">The listing post for this unit, with the plan image pinned.
-      Edit anything before sending — the numbers come from the live sheet.</p>
-
-    <div class="post-controls">
-      <div class="seg" id="postModes">
-        <button type="button" data-mode="short">Short</button>
-        <button type="button" data-mode="long">Full</button>
-      </div>
-      <div class="seg" id="postLangs">
-        <button type="button" data-lang="ar">عربي</button>
-        <button type="button" data-lang="en">English</button>
-      </div>
-      <label class="post-toggle">
-        <input type="checkbox" id="postTerms"> Include payment terms
-      </label>
-    </div>
-
-    <textarea id="postText" rows="12" spellcheck="false" dir="auto"></textarea>
-    <div class="post-shots" id="postShots"></div>
-
-    <div class="actions">
-      <button class="btn" id="postSend">Send on WhatsApp</button>
-      <button class="btn ghost" id="postCopy">Copy text</button>
-      <span class="note" id="postNote"></span>
-    </div>
-  </div>
-</div>
-
-<!-- The app's own scripts first, in dependency order. They share one global
-     scope, so they must stay blocking and stay in this order. -->
-<script src="js/config.js"></script>
-<script src="js/plan.js"></script>
-<script src="js/data.js"></script>
-<script src="js/sheet.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/telemetry.js"></script>
-<script src="js/pdf.js"></script>
-<script src="js/post.js"></script>
-<!-- Search by budget. Loaded BEFORE app.js, which calls its afford.rebuild()
-     whenever the inventory changes. -->
-<script src="js/afford.js"></script>
-<script src="js/app.js"></script>
-
-<!-- jsPDF last, and deferred, because it is 420KB and nothing needs it until
-     someone asks for a PDF: pdf.js reads window.jspdf inside buildOfferPDF, at
-     call time. It used to sit at the top and block, which meant that on a cold
-     visit the whole 420KB had to arrive before app.js could run — delaying the
-     inventory fetch by roughly two seconds and putting the wait right back on
-     the agent's click, which is what this ordering exists to prevent. -->
-<script defer src="vendor/jspdf.umd.min.js"></script>
+<body class="is-projects">
+<!-- arriving from the sign-in (build 5): the big Eliwah Group logo is painted in the FIRST frame, exactly where the sign-in left it, so the hand-over never blinks -->
+<script>try{var e=JSON.parse(sessionStorage.getItem('app.cross')||'null');if(e&&e.logo&&e.rect){var d=document.createElement('div');d.className='vlogo';d.setAttribute('aria-hidden','true');d.style.cssText='left:'+e.rect.l+'px;top:'+e.rect.t+'px;width:'+e.rect.w+'px;height:'+e.rect.h+'px';d.innerHTML=e.logo;document.body.appendChild(d)}}catch(x){}</script>
+<div id="app"></div>
+<script src="js/config.js?v=12"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/projects.js?v=12"></script>
 </body>
 </html>

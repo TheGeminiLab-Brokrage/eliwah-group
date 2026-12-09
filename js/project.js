@@ -1,0 +1,828 @@
+/* ------------------------------------------------------------------
+   A project page. THE CHOOSER (Muhanad's rule, from Moray): the project
+   picture with its lights off, and one card per LINE (product type);
+   each card switches on the PARTS of the project that hold its type.
+   A part is whatever the project is made of: buildings (Moray: each
+   line lit its buildings), floors (Najm's VELN, one building, one use
+   per floor: Commercial lit the ground and first floors), or zones.
+   The light is the same picture at full strength, cut to each part's
+   outline (CONFIG stage.parts), so nothing moves but the lights.
+
+   Phone: the cards are a swipe row; the card at the centre is lit.
+   Wider: pointing at (or focusing) a card lights it; at rest the whole
+   building is on.
+   ------------------------------------------------------------------ */
+
+(function () {
+  'use strict';
+  var N = window.APP, el = N.el;
+  if (!N.guard()) return;
+
+  var q = new URLSearchParams(location.search);
+  var p = CONFIG.projects.filter(function (x) { return x.id === q.get('p') && !x.soon; })[0];
+  /* fail closed: an unknown project (or one not yet opened) is not guessed at */
+  if (!p) { location.replace('index.html'); return; }
+  var line = p.lines.filter(function (l) { return l.id === q.get('line'); })[0] || null;
+
+  document.title = p.name + (line ? ' · ' + line.name : '') + ' — ' + CONFIG.brand.name;
+  var SVG = 'http://www.w3.org/2000/svg';
+  var st = p.stage;
+  var app = document.getElementById('app');
+  var crumbs = [{ label: 'Projects', href: 'index.html' }, { label: p.name, href: line ? 'project.html?p=' + p.id : null }];
+  if (line) { crumbs.push({ label: line.name }); document.body.classList.add('is-line'); }
+  app.appendChild(N.header(crumbs));
+
+  /* filled by stage(), so declared (and set) before it runs */
+  var partsG = {}, marker, tag, lineReady = null;
+  /* fail closed: only these words are sellable; any other status is not */
+  var SELLABLE = { Available: true };
+  var swipe = window.matchMedia('(max-width: 760px)');
+  var main = el('main', 'pr');
+  /* the project's logo sits ON its picture (Eliwah build 2): it reads on the
+     render in day and night alike. Build 10 (Main Marks' layout): on the project page the picture runs
+     edge to edge above the line cards (.a-stage); on a line page it is step 1's picture (.q-hero) */
+  var stg = stage();
+  stg.appendChild(lockup());
+  if (line) { document.body.classList.add('is-qflow'); main.appendChild(linePage(line)); }
+  else { main.classList.add('chooser'); document.body.classList.add('is-chooser'); main.appendChild(stg); main.appendChild(chooser()); }
+  app.appendChild(main);
+  app.appendChild(N.salesBar());
+
+  /* ---- the building ---------------------------------------------------- */
+  function stage() {
+    var wrap = el('section', 'stage');
+    /* each project's picture keeps its own shape (a tower is tall, a mall is wide) */
+    wrap.style.aspectRatio = st.view[2] + ' / ' + st.view[3];
+    wrap.style.setProperty('--stage-ar', st.view[2] + ' / ' + st.view[3]);
+    var svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', st.view.join(' '));
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', p.name + (st.still ? '' : ', lit part by part by use'));
+    /* a still stage (st.still): the picture as rendered, nothing lights or moves */
+    if (st.still) {
+      svg.appendChild(img('base', 'none'));
+      wrap.appendChild(svg);
+      marker = el('span'); tag = el('span');
+      return wrap;
+    }
+    var defs = document.createElementNS(SVG, 'defs');
+    /* lights off (Eliwah build 2): a blue evening that KEEPS its colour, never a
+       grey picture (his rule: a darkened grey picture with glowing bands reads as
+       low quality, Main Marks 2026-11-15) */
+    defs.innerHTML =
+      '<filter id="off" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".82"/>' +
+      '<feComponentTransfer><feFuncR type="linear" slope=".40"/><feFuncG type="linear" slope=".45"/><feFuncB type="linear" slope=".60" intercept=".015"/></feComponentTransfer></filter>' +
+      /* lights on: the picture as rendered, a touch brighter and warmer */
+      '<filter id="on" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="1.08"/><feFuncG type="linear" slope="1.04"/><feFuncB type="linear" slope=".98"/></feComponentTransfer></filter>' +
+      /* the light's edge is soft, so a measured outline never reads as a box */
+      '<filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="' + (st.soft || 3.5) + '"/></filter>';
+    Object.keys(st.parts).forEach(function (f) {
+      var c = document.createElementNS(SVG, 'mask');
+      c.setAttribute('id', 'fl-' + f);
+      c.setAttribute('maskUnits', 'userSpaceOnUse');
+      c.setAttribute('x', 0); c.setAttribute('y', 0); c.setAttribute('width', st.w); c.setAttribute('height', st.h);
+      var poly = document.createElementNS(SVG, 'polygon');
+      poly.setAttribute('points', st.parts[f].map(function (pt) { return pt.join(','); }).join(' '));
+      poly.setAttribute('fill', '#fff');
+      poly.setAttribute('filter', 'url(#soft)');
+      c.appendChild(poly);
+      defs.appendChild(c);
+    });
+    svg.appendChild(defs);
+    svg.appendChild(img('base', 'url(#off)'));
+    Object.keys(st.parts).forEach(function (f) {
+      var g = document.createElementNS(SVG, 'g');
+      g.setAttribute('class', 'floor');
+      /* build 8: a part shown as a WHOLE picture (his Nano Banana render, st.whole) is not cut to its outline */
+      if (!(st.whole && st.whole.indexOf(f) >= 0)) g.setAttribute('mask', 'url(#fl-' + f + ')');
+      g.setAttribute('data-part', f);
+      /* build 8: a part with its own lit picture (the evening picture + only the light of an AI render,
+         scripts/ai-light.js) shows that, as it is; otherwise the picture, brightened */
+      var li = img('lit', st.lit && st.lit[f] ? 'none' : 'url(#on)');
+      if (st.lit && st.lit[f]) li.setAttribute('href', st.lit[f]);
+      g.appendChild(li);
+      /* the switch-on: a soft band of light runs along the floor once */
+      var run = document.createElementNS(SVG, 'rect');
+      run.setAttribute('class', 'run');
+      run.setAttribute('x', st.view[0] - 400); run.setAttribute('y', 0);
+      run.setAttribute('width', 400); run.setAttribute('height', st.h);
+      g.appendChild(run);
+      svg.appendChild(g);
+      partsG[f] = g;
+    });
+    defs.insertAdjacentHTML('beforeend', '<linearGradient id="runG" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#FFE9C2" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>');
+    wrap.appendChild(svg);
+
+    /* the client's mark marks the lit parts, at their right-hand end */
+    marker = el('span', 'marker');
+    marker.appendChild(el('i'));               /* a small lime dot: lime's one place on the picture */
+    wrap.appendChild(marker);
+    /* names what is lit, so a light on a phone is never a puzzle */
+    tag = el('span', 'stage-tag');
+    tag.setAttribute('aria-live', 'polite');
+    wrap.appendChild(tag);
+    return wrap;
+  }
+  function img(cls, filter) {
+    var i = document.createElementNS(SVG, 'image');
+    i.setAttribute('href', st.img);
+    i.setAttribute('x', 0); i.setAttribute('y', 0);
+    i.setAttribute('width', st.w); i.setAttribute('height', st.h);
+    i.setAttribute('class', cls);
+    i.setAttribute('filter', filter);
+    return i;
+  }
+
+  /* where a line is, in words: its own (l.where, "Ground + first floors"),
+     or its parts' names joined */
+  function floorsLabel(l) {
+    return l.where || l.parts.map(function (f) { return st.partName[f]; }).join(' + ');
+  }
+
+  /* where the marker sits: the right-hand end of the lit floors, in % of the stage */
+  function markAt(floors) {
+    var xs = [], ys = [];
+    floors.forEach(function (f) { st.parts[f].forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); });
+    var x = Math.max.apply(null, xs), y = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+    /* the stage crops with "slice": map through the box the browser actually shows */
+    var box = document.querySelector('.stage svg').getBoundingClientRect();
+    var v = st.view, s = Math.max(box.width / v[2], box.height / v[3]);
+    var ox = (box.width - v[2] * s) / 2, oy = (box.height - v[3] * s) / 2;
+    /* just inside the floor's end, never past the stage's edge */
+    return { x: Math.min(box.width - 16, ox + (x - v[0]) * s - 14), y: oy + (y - v[1]) * s };
+  }
+
+  /* id: a line ('commercial'), every part ('*'), or ONE part of the open
+     line ('f:ground'): on a line's page the chosen plan's part is the only light */
+  var litNow = null;
+  function light(id) {
+    if (id === litNow) return;
+    litNow = id;
+    /* build 12 (9 Dec 2026, his word: "close 9MC and EMC lights"): a project with lights: false keeps its picture
+       plain everywhere, as a still stage does; only the cards say which line is chosen */
+    if (st.still || p.lights === false) {
+      [].forEach.call(document.querySelectorAll('.l-card, .l-dot'), function (n) {
+        n.classList.toggle('is-on', n.getAttribute('data-line') === id);
+      });
+      return;
+    }
+    var one = /^f:/.test(String(id)) ? String(id).slice(2) : null;
+    var l = one ? line : p.lines.filter(function (x) { return x.id === id; })[0];
+    var on = one ? one.split(',') : l ? l.parts : (id === '*' ? Object.keys(st.parts) : []);
+    Object.keys(partsG).forEach(function (f) {
+      var g = partsG[f], want = on.indexOf(f) >= 0;
+      if (want && !g.classList.contains('on')) {
+        /* in the stage's own order (from the street up, or left to right), one after the other */
+        var order = (st.order || Object.keys(st.parts)).filter(function (x) { return on.indexOf(x) >= 0; });
+        g.style.setProperty('--delay', (order.indexOf(f) * 0.14) + 's');
+        g.classList.remove('on'); void g.getBBox(); g.classList.add('on');
+      } else if (!want) g.classList.remove('on');
+    });
+    if (l) {
+      var m = markAt(on);
+      marker.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
+      marker.classList.add('on');
+      tag.textContent = l.name + ' · ' + (one ? st.partName[on[0]] : floorsLabel(l));
+      tag.classList.add('on');
+    } else {
+      marker.classList.remove('on');
+      tag.classList.remove('on');
+    }
+    [].forEach.call(document.querySelectorAll('.l-card, .l-dot'), function (n) {
+      n.classList.toggle('is-on', n.getAttribute('data-line') === id);
+    });
+  }
+
+  function lockup() {
+    var w = el('div', 'pr-lock');
+    w.appendChild(N.inlineSvg(p.logo, 'project-logo'));
+    return w;
+  }
+
+  /* ---- the cards: Main Marks' line cards (build 10) -----------------------
+     Each card: the line's picture, a band with the project's logo and the line's name, then what it sells,
+     ONE fact (Main Marks build 193: the unit sizes, from the unit list) and "Open <line>" with the long
+     arrow. On a phone a swipe row, 72% wide, the centred card lit; square dots under it. */
+  /* the plans of a line, in the book's order */
+  function linePlans(l) {
+    var book = window.UNITS && window.UNITS[p.id];
+    if (!book || !book.plans) return [];
+    return (book.order || Object.keys(book.plans)).filter(function (id) {
+      var pl = book.plans[id];
+      return pl && String(pl.part).split(',').every(function (x) { return l.parts.indexOf(x) >= 0; }) && (!pl.lines || pl.lines.indexOf(l.id) >= 0);
+    }).map(function (id) { return book.plans[id]; });
+  }
+  function m2(n) { return (Math.round(n * 10) / 10).toLocaleString('en-US'); }
+  function sizes(l) {
+    var a = [];
+    linePlans(l).forEach(function (pl) { pl.units.forEach(function (u) { if (sellable(u) && u.m2) a.push(u.m2); }); });
+    if (!a.length) return null;
+    var lo = Math.min.apply(null, a), hi = Math.max.apply(null, a);
+    return lo === hi ? m2(lo) + ' m²' : m2(lo) + ' – ' + m2(hi) + ' m²';
+  }
+  function chooser() {
+    var wrap = el('div', 'lines-wrap');
+    var s = el('section', 'panel lines-panel');
+    var head = el('div', 'panel-head');
+    head.appendChild(el('h2', null, 'What are you selling?'));
+    head.appendChild(el('span', 'pill', 'Choose a line'));
+    s.appendChild(head);
+    var row = el('div', 'l-cards');
+    p.lines.forEach(function (l) { row.appendChild(lineCard(l)); });
+    s.appendChild(row);
+    var dots = el('div', 'l-dots');
+    p.lines.forEach(function (l, i) {
+      var d = el('button', 'l-dot');
+      d.type = 'button';
+      d.setAttribute('data-line', l.id);
+      d.setAttribute('aria-label', 'Show ' + l.name);
+      d.addEventListener('click', function () { centre(i); });
+      dots.appendChild(d);
+    });
+    s.appendChild(dots);
+    wrap.appendChild(s);
+    wrap.appendChild(N.footer());
+    return wrap;
+  }
+
+  function lineCard(l) {
+    var a = el('a', 'l-card');
+    a.href = 'project.html?p=' + encodeURIComponent(p.id) + '&line=' + encodeURIComponent(l.id);
+    a.setAttribute('data-line', l.id);
+    a.setAttribute('aria-label', 'Open ' + l.name);
+    var top = el('div', 'l-top');
+    var pic = el('div', 'l-shot');
+    var im = new Image(); im.src = l.pic; im.alt = '';
+    pic.appendChild(im);
+    top.appendChild(pic);
+    var band = el('div', 'l-band lc-band');
+    band.appendChild(N.inlineSvg(p.logo, 'lc-logo'));
+    band.appendChild(el('span', 'lc-sub', l.name));
+    top.appendChild(band);
+    a.appendChild(top);
+    var m = el('div', 'l-meta');
+    m.appendChild(el('p', 'l-kind', l.kind));
+    var dl = el('dl', 'c-facts');
+    var w = el('div');
+    var sz = sizes(l);
+    w.appendChild(el('dt', null, sz ? 'Unit sizes' : 'Floors'));
+    w.appendChild(el('dd', null, sz || floorsLabel(l)));
+    dl.appendChild(w);
+    m.appendChild(dl);
+    var go = el('div', 'l-go');
+    go.appendChild(el('span', null, 'Open ' + l.name));
+    go.insertAdjacentHTML('beforeend', '<svg class="l-go-arrow" viewBox="0 0 64 12" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><path d="M0 6h62M56 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>');
+    m.appendChild(go);
+    a.appendChild(m);
+    a.addEventListener('mouseenter', function () { if (!swipe.matches) light(l.id); });
+    a.addEventListener('mouseleave', function () { if (!swipe.matches) light('*'); });
+    a.addEventListener('focus', function () { light(l.id); });
+    return a;
+  }
+
+  /* ---- a phone: the card at the centre of the row is the one lit ----- */
+  function centre(i) {
+    var row = document.querySelector('.l-cards'), c = row && row.children[i];
+    if (c) row.scrollTo({ left: c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: N.reduced ? 'auto' : 'smooth' });
+  }
+  function pick() {
+    var row = document.querySelector('.l-cards');
+    if (!row || !swipe.matches) return;
+    var mid = row.scrollLeft + row.clientWidth / 2, best = null, bd = Infinity;
+    [].forEach.call(row.children, function (c) {
+      var d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+      /* how far from the centre: the cards either side dim with it */
+      c.style.setProperty('--f', Math.min(1, d / c.offsetWidth).toFixed(3));
+      if (d < bd) { bd = d; best = c; }
+    });
+    if (best) light(best.getAttribute('data-line'));
+  }
+
+  /* ---- a line's own page: 1 Plan (a floor, or a building's floor) ->
+     2 Unit (glowing on the client's printed plan) -> 3 Unit details
+     (Main Marks' line page, Qomor's numbered steps). One path to a unit:
+     the drawing and the tiles both end in pickUnit().
+     The plans are js/units.js: UNITS[project id].plans[plan id] =
+     { part, name, code, img, w, h, units: [{ no, m2, status, poly }] },
+     made by scripts/make-units.js from the client's plan PDFs. -------- */
+  function sellable(u) { return SELLABLE[u.status] === true; }
+  function delivered(l) { var f = l.facts.filter(function (x) { return x.k === 'Delivered'; })[0]; return f ? f.v : ''; }
+  function range(list) {
+    var a = list.map(function (u) { return u.m2; }).filter(Boolean);
+    return a.length ? Math.min.apply(null, a) + ' to ' + Math.max.apply(null, a) + ' m²' : '';
+  }
+  function unitName(pl, u) { return u.code || (pl.code + '-' + u.no); }
+
+  /* LIVE STATUS (Circle, build 9): book.live = the client's unit list, read through its own Apps
+     Script web app. Each unit's status (and area) is taken from the row with its code. A unit the
+     list does not name, or names with a word other than "Available", is not sellable (fail closed).
+     If the list cannot be read, the statuses saved with the build (book.asOf) stay, and the page
+     says so. Read once per page. */
+  /* book.live may also be a LIST of links, tried in order (9MC and EMC, build 9: the published
+     sheets the old offer app reads; a sheet answers in CSV, read as one tab). Each link gets its
+     own 8 s, so a stalled first link does not starve the next. */
+  function csvRows(text) {
+    var rows = [], row = [], f = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+      if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+  function fetchList(urls, i) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, urls.length > 1 ? 8000 : 12000);
+    return fetch(urls[i], ctl ? { signal: ctl.signal } : {}).then(function (r) {
+      if (!r.ok) throw new Error('status ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      clearTimeout(t);
+      return /^\s*\{/.test(text) ? JSON.parse(text) : { sheets: { list: csvRows(text) } };
+    }).catch(function (e) {
+      clearTimeout(t);
+      if (i + 1 < urls.length) return fetchList(urls, i + 1);
+      throw e;
+    });
+  }
+  /* a list's rows: unit code -> { status, area, outdoor }, columns found by HEADER on every tab */
+  function rowsMap(j) {
+    var map = {};
+    Object.keys(j.sheets || {}).forEach(function (k) {
+      var rows = j.sheets[k] || [], h = -1;
+      rows.forEach(function (r, i) { if (h < 0 && r.some(function (v) { return /^unit code$/i.test(String(v).trim()); })) h = i; });
+      if (h < 0) return;
+      var col = function (n) { return rows[h].findIndex(function (v) { return String(v).trim().toLowerCase() === n; }); };
+      var cC = col('unit code'), cS = col('status'), cA = col('indoor area'), cO = col('outdoor area'), cP = col('total unit price');
+      rows.slice(h + 1).forEach(function (r) {
+        var c = String(r[cC] || '').trim().toUpperCase();
+        if (c) map[c] = { status: String(r[cS] || '').trim(), area: +String(r[cA] || '').replace(/,/g, '') || null, out: cO >= 0 ? (+r[cO] || 0) : null, price: cP >= 0 ? money(r[cP]) : null };
+      });
+    });
+    return map;
+  }
+  /* a price on the list: "6,650,000" or 6650000.0 -> 6650000; anything else (blank, words) -> null, and no price is shown */
+  function money(v) { var s = String(v == null ? '' : v).replace(/[,\s٬]/g, ''); return /^\d+(\.\d+)?(e\+?\d+)?$/i.test(s) && +s > 0 ? Math.round(+s) : null; }   /* "2.405E7" (99 Mall GR-22) = 24,050,000 */
+  function applyMap(plans, map) {
+    plans.forEach(function (pl) {
+      pl.units.forEach(function (u) {
+        var row = map[String(u.code).toUpperCase()];
+        u.status = !row ? 'No longer listed' : /^available$/i.test(row.status) ? 'Available' : (row.status || 'No status');
+        if (row && row.area) u.m2 = row.area;
+        if (row && row.out !== null) u.outM2 = row.out;
+        if (row) u.livePrice = row.price;
+      });
+    });
+  }
+  /* 9 Dec 2026 (his word: "those are the links you must be linked to"): a floor may read ITS OWN list (pl.liveList:
+     99 Mall and Key Mall, through the same Apps Script, ?file=99 / ?file=key). The answer is believed only if it is
+     that file (its name holds pl.liveList.expect): until the script is re-deployed it still answers with Circle's file,
+     and then the floor keeps the list saved with the build. */
+  function readLive(book) {
+    var ids = Object.keys(book.plans), jobs = [];
+    if (book.live) {
+      var mine = ids.filter(function (id) { return !book.plans[id].fixed && !book.plans[id].liveList; }).map(function (id) { return book.plans[id]; });
+      jobs.push(fetchList([].concat(book.live), 0).then(function (j) {
+        var map = rowsMap(j);
+        if (!Object.keys(map).length) throw new Error('empty list');
+        applyMap(mine, map);
+        mine.forEach(function (pl) { pl.fresh = true; });
+        return true;
+      }).catch(function () { mine.forEach(function (pl) { pl.fresh = false; }); return false; }));
+    }
+    var byUrl = {};
+    ids.forEach(function (id) { var pl = book.plans[id]; if (pl.liveList) (byUrl[pl.liveList.url] = byUrl[pl.liveList.url] || []).push(pl); });
+    Object.keys(byUrl).forEach(function (url) {
+      var pls = byUrl[url], expect = pls[0].liveList.expect;
+      jobs.push(fetchList([url], 0).then(function (j) {
+        if (String(j.file || '').toUpperCase().indexOf(expect) < 0) throw new Error('not ' + expect);   /* not that file: keep the saved list */
+        var map = rowsMap(j);
+        if (!Object.keys(map).length) throw new Error('empty');
+        applyMap(pls, map);
+        pls.forEach(function (pl) { pl.fresh = true; pl.asOf = j.updated || pl.asOf; });
+        return true;
+      }).catch(function () { pls.forEach(function (pl) { pl.fresh = false; }); return false; }));
+    });
+    return Promise.all(jobs).then(function (r) { book.fresh = r.length ? r.every(Boolean) : false; return book.fresh; });
+  }
+
+
+  /* ---- a line's own page, laid out EXACTLY as Main Marks' (build 10, 8 Dec 2026; js/lineflow.js there):
+       the line's mark and what it sells; the sync bar (when the list was read, how many, how many available);
+       1 Floor   the project's picture with the floor's part lit, then Main Marks' floor cards
+       2 Unit    the panel: floor and sort, the client's plan with the available units glowing, the key,
+                 where the drawing is from, then the unit rows
+       3 Unit details  Main Marks' unit card (two columns of label and value). No price until his word.
+     Every floor of the line is shown (his word: "all the layouts placed"); a floor with nothing available is
+     dimmed, as in Main Marks, and still opens its plan. A unit on the list that is not traced yet is in the
+     rows and opens its card; it glows on the plan once Muhanad has traced it. -------------------------- */
+  /* (inside the function: the page is drawn before a var further down this file is set) */
+  function useOf(l) {
+    var USE = { commercial: ['Shop', 'shops'], clinics: ['Clinic', 'clinics'], medical: ['Clinic', 'clinics'], admin: ['Office', 'offices'], apartments: ['Apartment', 'apartments'] };
+    return USE[l.id] || ['Unit', 'units'];
+  }
+  function fmtDay(iso) { return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; }
+  function natural(a, b) { return String(a.code).localeCompare(String(b.code), 'en', { numeric: true }); }
+
+  function linePage(l) {
+    var book = window.UNITS && window.UNITS[p.id];
+    var who = CONFIG.brand.short || CONFIG.brand.name;
+    var use = useOf(l);
+    var s = el('div', 'q');
+    s.setAttribute('data-line', l.id);
+    /* a live book: read the list once, then draw this page again with what it says */
+    if (book && (book.live || Object.keys(book.plans || {}).some(function (k) { return book.plans[k].liveList; })) && book.fresh === undefined) {
+      book.fresh = null;
+      readLive(book).then(function () {
+        if (!s.parentNode) return;
+        /* what the agent already chose stays chosen, if it is still on the list */
+        var was = s._cur ? { f: s._cur.f, u: s._cur.u && s._cur.u.code } : {};
+        var again = linePage(l);
+        s.parentNode.replaceChild(again, s);
+        if (was.f && again._pick) again._pick(was.f, was.u);
+        else if (lineReady) lineReady();
+      });
+    }
+
+    /* the line's mark: the project's logo, the line's name after a slash (Main Marks .q-title) */
+    var t = el('div', 'q-title');
+    var mk = el('div', 'q-mark');
+    mk.appendChild(N.inlineSvg(p.logo, 'q-logo'));
+    var hd = el('span', 'l-heading');
+    hd.appendChild(el('span', 'l-slash', '/'));
+    hd.appendChild(el('span', null, l.name));
+    mk.appendChild(hd);
+    t.appendChild(mk);
+    t.appendChild(el('p', 'q-sub', [l.kind, p.name, p.place].join(' · ')));
+    if (l.operator) t.appendChild(el('p', 'q-op', l.operator));
+    s.appendChild(t);
+
+    var plans = linePlans(l);
+    var ids = plans.map(function (pl) { return Object.keys(book.plans).filter(function (k) { return book.plans[k] === pl; })[0]; });
+    function listed(u) { return u.status !== 'Not listed' && u.status !== 'No longer listed'; }
+    var all = [], avail = 0, asOf = null;
+    plans.forEach(function (pl) {
+      pl.units.forEach(function (u) { if (listed(u)) all.push(u); if (sellable(u)) avail++; });
+      if (pl.asOf && (!asOf || pl.asOf > asOf)) asOf = pl.asOf;
+    });
+    if (!plans.some(function (pl) { return pl.fixed; })) asOf = book && book.asOf;
+
+    /* the sync bar (Main Marks .q-sync): a dot, when, how many */
+    var sync = el('div', 'q-sync');
+    var none = !all.length && !plans.some(function (pl) { return pl.units.length; });   /* no unit list for this line yet (East Hub's shops) */
+    var withUnits = plans.filter(function (pl) { return pl.units.length; });
+    var failed = withUnits.some(function (pl) { return pl.fresh === false; });
+    var live = withUnits.length > 0 && withUnits.every(function (pl) { return pl.fresh === true; });
+    var dot = el('span', 'q-dot' + (none ? '' : live ? ' is-live' : failed ? ' is-bad' : ''));
+    sync.appendChild(dot);
+    var st = el('span', 'q-synctext');
+    if (none) st.appendChild(el('b', null, 'Not released yet'));
+    else {
+      st.appendChild(el('b', null, 'Updated'));
+      st.appendChild(document.createTextNode(' ' + (live ? new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : fmtDay(asOf))));
+    }
+    sync.appendChild(st);
+    sync.appendChild(el('span', 'q-spacer'));
+    sync.appendChild(el('span', 'q-counts', all.length ? all.length + ' ' + use[1] + ' · ' + avail + ' available' : ''));
+    s.appendChild(sync);
+    if (failed) {
+      s.appendChild(el('p', 'q-warn', 'Could not refresh availability. Showing it as of ' + fmtDay(asOf) + '; check before you send.'));
+    }
+
+    var cur = { f: null, u: null };
+    s._cur = cur;
+    s._pick = function (f, code) {
+      if (!book.plans[f]) return;
+      pickFloor(f, false);
+      var u = code && book.plans[f].units.filter(function (x) { return x.code === code; })[0];
+      if (u && sellable(u)) pickUnit(u, false);
+    };
+    var s1 = step(1, 'Floor', 'Choose a floor below'), s2 = step(2, 'Unit', ''), s3 = step(3, 'Unit details', 'Price, payment plan and the offer');
+    s2.node.hidden = true; s3.node.hidden = true;
+    s.appendChild(s1.node); s.appendChild(s2.node); s.appendChild(s3.node);
+
+    /* 1 · the project's picture, the line's part lit; then the floor cards */
+    var hero = el('div', 'q-hero');
+    hero.appendChild(stg);
+    s1.body.appendChild(hero);
+    if (!ids.length) {
+      s1.body.appendChild(el('p', 'q-empty', 'No ' + use[1] + ' are available right now. They will appear here as soon as they are released.'));
+    }
+    var grid = el('div', 'q-grid');
+    ids.forEach(function (id) {
+      var pl = book.plans[id];
+      var n = pl.units.filter(sellable).length;
+      var c = el('button', 'q-card' + (n ? '' : ' is-none'));
+      c.type = 'button';
+      c.setAttribute('data-floor', id);
+      var row = el('div', 'q-row');
+      row.appendChild(el('span', 'q-id', pl.code));
+      row.appendChild(el('span', 'q-pill' + (n ? '' : ' none'), n ? n + ' available' : 'none available'));
+      c.appendChild(row);
+      c.appendChild(el('span', 'q-val', pl.name));
+      c.appendChild(el('span', 'q-lab', use[1]));
+      c.addEventListener('click', function () { pickFloor(id, true); });
+      grid.appendChild(c);
+    });
+    s1.body.appendChild(grid);
+
+    /* 2 · the panel */
+    var panel = el('div', 'q-panel');
+    var phead = el('div', 'q-phead');
+    var pcount = el('p', 'q-pcount');
+    phead.appendChild(pcount);
+    var sort = el('select', 'q-select q-sort');
+    sort.setAttribute('aria-label', 'Sort the units');
+    [['code', 'Sort: unit number'], ['area', 'Sort: size, small to large'], ['areaD', 'Sort: size, large to small']].forEach(function (o) {
+      var op = el('option', null, o[1]); op.value = o[0]; sort.appendChild(op);
+    });
+    sort.addEventListener('change', function () { if (cur.f) listUnits(book.plans[cur.f]); });
+    phead.appendChild(sort);
+    panel.appendChild(phead);
+    var wrapP = el('div', 'q-plate-wrap');
+    var draw = el('div', 'q-plate plan');
+    wrapP.appendChild(draw);
+    var key = el('p', 'q-plate-key');
+    key.appendChild(el('span', 'q-key is-avail', 'Available'));
+    wrapP.appendChild(key);
+    var said = el('p', 'q-plate-src');
+    wrapP.appendChild(said);
+    /* build 12 (9 Dec 2026, his word: "a small button under the layout that allows the user to select multiple units
+       in one offer ... stated as one unit with the total price combined and the space combined"). Several units on
+       this floor, each tapped on the plan or in the list, go as ONE offer: their codes, areas and prices added up. */
+    var multiRow = el('div', 'q-multi-row');
+    var multiBtn = el('button', 'q-ghost q-multi', 'Select several units');
+    multiBtn.type = 'button'; multiBtn.setAttribute('aria-pressed', 'false');
+    var multiSaid = el('span', 'q-multi-said'); multiSaid.setAttribute('aria-live', 'polite');
+    multiRow.appendChild(multiBtn); multiRow.appendChild(multiSaid);
+    wrapP.appendChild(multiRow);
+    var multi = false, sel = [];
+    multiBtn.addEventListener('click', function () {
+      multi = !multi;
+      multiBtn.setAttribute('aria-pressed', String(multi));
+      multiBtn.textContent = multi ? 'Done: one unit at a time' : 'Select several units';
+      sel = cur.u && !cur.u.multi ? [cur.u] : cur.u && cur.u.multi ? cur.u.units.slice() : [];
+      if (!multi && sel.length) { var first = sel[0]; sel = []; pickUnit(first, false); }
+      else paintSel(false);
+    });
+    panel.appendChild(wrapP);
+    var rows = el('div', 'q-units');
+    panel.appendChild(rows);
+    s2.body.appendChild(panel);
+
+    function pickFloor(id, scroll) {
+      cur.f = id; cur.u = null; sel = []; multiSaid.textContent = multi ? 'Tap the units to put in one offer.' : '';
+      [].forEach.call(grid.children, function (c) { c.classList.toggle('is-on', c.getAttribute('data-floor') === id); });
+      var pl = book.plans[id];
+      light('f:' + pl.part);
+      var n = pl.units.filter(sellable).length;
+      s2.hint.textContent = n ? '— ' + n + ' available on this floor' : '— none available on this floor';
+      pcount.textContent = p.name + ' · ' + pl.name;
+      drawPlan(pl);
+      listUnits(pl);
+      s2.node.hidden = false; s3.node.hidden = true;
+      /* a strip opens on its middle (measured once it is on the page) */
+      if (swipeable()) draw.scrollLeft = (draw.scrollWidth - draw.clientWidth) / 2;
+      said.textContent = (swipeable() ? 'Swipe the plan sideways. ' : '') + 'Drawing: ' + who + ', ' + pl.name.replace(/^([A-Z][a-z])/, function (x) { return x.toLowerCase(); }) + ' plan.';
+      if (scroll) go(s2.node);
+    }
+
+    var shapes = {};
+    function drawPlan(pl) {
+      draw.textContent = ''; shapes = {};
+      /* a long, thin plan (9MC, 99 Mall) is a strip the agent swipes on a phone; a photo plan glows in lime */
+      draw.classList.toggle('is-wide', pl.w / pl.h > 1.6);
+      draw.classList.toggle('is-photo', pl.look === 'photo');
+      var host = el('div', 'plan-in');
+      draw.appendChild(host);
+      var svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('viewBox', '0 0 ' + pl.w + ' ' + pl.h);
+      svg.setAttribute('class', 'q-ulayer');
+      svg.setAttribute('role', 'group');
+      svg.setAttribute('aria-label', 'Plan, ' + pl.name);
+      /* the client's printed plan page, as printed (Muhanad, Najm 2026-10-29) */
+      var im = document.createElementNS(SVG, 'image');
+      im.setAttribute('href', pl.img); im.setAttribute('width', pl.w); im.setAttribute('height', pl.h);
+      im.setAttribute('class', 'plan-img');
+      svg.appendChild(im);
+      pl.units.forEach(function (u, i) {
+        if (!u.poly || u.poly.length < 3) return;          /* not traced yet: in the rows, not on the drawing */
+        var ok = sellable(u);
+        if (!ok) return;                                     /* Main Marks: only what is for sale is drawn */
+        var g = document.createElementNS(SVG, 'polygon');
+        g.setAttribute('points', u.poly.map(function (pt) { return pt.join(','); }).join(' '));
+        g.setAttribute('class', 'q-u is-avail');
+        g.setAttribute('data-code', u.code);
+        g.style.setProperty('--i', i);
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('role', 'button');
+        g.setAttribute('aria-label', 'Unit ' + unitName(pl, u) + ', ' + u.m2 + ' m²');
+        g.addEventListener('click', function () { pickUnit(u, true); });
+        g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickUnit(u, true); } });
+        svg.appendChild(g);
+        shapes[u.code] = [g];
+        /* its outdoor area (terrace), when traced: the same unit, one more shape */
+        if (u.out && u.out.length > 2) {
+          var go2 = document.createElementNS(SVG, 'polygon');
+          go2.setAttribute('points', u.out.map(function (pt) { return pt.join(','); }).join(' '));
+          go2.setAttribute('class', 'q-u q-u-out is-avail');
+          go2.addEventListener('click', function () { pickUnit(u, true); });
+          svg.insertBefore(go2, g);
+          shapes[u.code].push(go2);
+        }
+      });
+      host.appendChild(svg);
+      /* the number of the chosen unit, on the plan */
+      var pin = el('span', 'plan-pin');
+      pin.hidden = true;
+      host.appendChild(pin);
+    }
+    function swipeable() { return draw.scrollWidth > draw.clientWidth + 2; }
+
+    function listUnits(pl) {
+      rows.textContent = '';
+      var list = pl.units.filter(sellable).slice();
+      var how = sort.value;
+      list.sort(function (a, b) { return how === 'area' ? (a.m2 - b.m2 || natural(a, b)) : how === 'areaD' ? (b.m2 - a.m2 || natural(a, b)) : natural(a, b); });
+      if (!list.length) { rows.appendChild(el('p', 'q-empty', 'No ' + use[1] + ' are available on this floor right now.')); return; }
+      list.forEach(function (u) {
+        var r = el('button', 'q-unit');
+        r.type = 'button';
+        r.setAttribute('data-code', u.code);
+        r.appendChild(el('span', 'q-ucode', unitName(pl, u)));
+        r.appendChild(el('span', 'q-umeta', use[0] + ' · ' + m2(u.m2) + ' m²' + (u.outM2 ? ' + ' + m2(u.outM2) + ' m² outdoor' : '') + (u.poly && u.poly.length > 2 ? '' : ' · not on the plan yet')));
+        var pr = priceOf(pl, u);
+        r.appendChild(el('span', 'q-uprice', pr.v ? egp(pr.v) : m2(u.m2) + ' m²'));
+        r.addEventListener('click', function () { pickUnit(u, true); });
+        rows.appendChild(r);
+      });
+    }
+
+    function pickUnit(u, scroll) {
+      if (!sellable(u)) return;                         /* fail closed */
+      if (multi) {
+        var at = sel.indexOf(u);
+        if (at >= 0) sel.splice(at, 1); else sel.push(u);
+        /* 9 Dec, his word: picking several units must not carry the page down to the plan ("it is confusing") */
+        paintSel(false);
+        return;
+      }
+      cur.u = u;
+      var pl = book.plans[cur.f];
+      Object.keys(shapes).forEach(function (k) { shapes[k].forEach(function (g) { g.classList.toggle('is-on', k === u.code); }); });
+      draw.classList.add('has-pick');
+      [].forEach.call(rows.querySelectorAll('.q-unit'), function (r) { r.classList.toggle('is-on', r.getAttribute('data-code') === u.code); });
+      var pin = draw.querySelector('.plan-pin');
+      if (u.poly && u.poly.length > 2) {
+        /* the pin: the chosen unit's number, at the middle of its outline */
+        var cx = 0, cy = 0; u.poly.forEach(function (pt) { cx += pt[0]; cy += pt[1]; });
+        pin.style.left = (cx / u.poly.length / pl.w * 100) + '%';
+        pin.style.top = (cy / u.poly.length / pl.h * 100) + '%';
+        pin.textContent = unitName(pl, u);
+        pin.hidden = false;
+        /* on a strip, bring the chosen unit to the middle */
+        if (swipeable()) {
+          var to = (cx / u.poly.length / pl.w) * draw.scrollWidth - draw.clientWidth / 2;
+          if (draw.scrollTo) draw.scrollTo({ left: to, behavior: N.reduced ? 'auto' : 'smooth' }); else draw.scrollLeft = to;
+        }
+      } else pin.hidden = true;
+      unitCard(pl, u);
+      s3.node.hidden = false;
+      if (scroll) go(s3.node);
+    }
+
+    /* several units as ONE: the codes in plan order, the areas and the prices added up; a unit with no price makes
+       the whole offer priceless (fail closed) */
+    function combined(pl, list) {
+      list = list.slice().sort(natural);
+      var outs = list.reduce(function (a, x) { return a + (x.outM2 || 0); }, 0);
+      return {
+        multi: list.map(function (x) { return unitName(pl, x); }), units: list,
+        code: list.map(function (x) { return unitName(pl, x); }).join(' + '),
+        m2: Math.round(list.reduce(function (a, x) { return a + (x.m2 || 0); }, 0) * 10) / 10, outM2: outs || 0,
+        polys: list.filter(function (x) { return x.poly && x.poly.length > 2; }).map(function (x) { return x.poly; }),
+        polyNames: list.filter(function (x) { return x.poly && x.poly.length > 2; }).map(function (x) { return unitName(pl, x); }),
+        status: 'Available'
+      };
+    }
+    function paintSel(scroll) {
+      var pl = book.plans[cur.f];
+      var codes = sel.map(function (x) { return x.code; });
+      Object.keys(shapes).forEach(function (k) { shapes[k].forEach(function (g) { g.classList.toggle('is-on', codes.indexOf(k) >= 0); }); });
+      draw.classList.toggle('has-pick', sel.length > 0);
+      [].forEach.call(rows.querySelectorAll('.q-unit'), function (r) { r.classList.toggle('is-on', codes.indexOf(r.getAttribute('data-code')) >= 0); });
+      var pin = draw.querySelector('.plan-pin'); if (pin) pin.hidden = true;
+      if (!pl) return;
+      if (!sel.length) { cur.u = null; s3.node.hidden = true; multiSaid.textContent = 'Tap the units to put in one offer.'; return; }
+      var u = sel.length === 1 ? sel[0] : combined(pl, sel);
+      cur.u = u;
+      multiSaid.textContent = sel.length + ' selected · ' + m2(sel.reduce(function (a, x) { return a + (x.m2 || 0); }, 0)) + ' m² in all';
+      unitCard(pl, u);
+      s3.node.hidden = false;
+      if (scroll) go(s3.node);
+    }
+
+    /* 3 · the unit's details, the plan and the offer: Main Marks' own (build 12, his word "exactly like Main
+       Marks"), in js/offer.js. The price is the list's "Total unit price", read live with the status; if the list
+       could not be read, the saved copy (js/prices.js) and its day. */
+    function unitCard(pl, u) {
+      var pr = u.multi ? (function () {
+        var ps = u.units.map(function (x) { return priceOf(pl, x); });
+        if (ps.some(function (x) { return !x.v; })) return { v: null };
+        return { v: ps.reduce(function (a, x) { return a + x.v; }, 0), live: ps.every(function (x) { return x.live; }), asOf: (ps.filter(function (x) { return x.asOf; })[0] || {}).asOf };
+      }()) : priceOf(pl, u);
+      ELI.offer.details(s3.body, {
+        p: p, l: l, pl: pl, u: u, use: use, who: who, unitName: unitName(pl, u),
+        price: pr.v, priceLive: !!pr.live, priceAsOf: pr.asOf ? fmtDay(pr.asOf) : '',
+        statusAsOf: pl.fixed || !book.live ? fmtDay(pl.asOf || book.asOf) : ''
+      });
+      var cardEl = s3.body.querySelector('.q-unitcard');
+      if (cardEl && !u.multi && !(u.poly && u.poly.length > 2)) cardEl.parentNode.insertBefore(el('p', 'q-note', 'This ' + use[0].toLowerCase() + ' is not marked on the plan yet.'), cardEl.nextSibling);
+    }
+
+    /* the unit's price: the list's "Total unit price" read live with the status; if that list could not be read,
+       the saved copy (js/prices.js, its day). None -> null: the plan is then shown in percent, never a guessed price. */
+    function priceOf(pl, u) {
+      if (pl.fresh && u.livePrice) return { v: u.livePrice, live: true };
+      var s = window.PRICES && PRICES[p.id] && PRICES[p.id][String(u.code).toUpperCase()];
+      return s ? { v: s, live: false, asOf: PRICES.asOf } : { v: null };
+    }
+    function egp(n) { return Math.round(n).toLocaleString('en-US'); }
+
+    /* one plan only: it is already chosen */
+    if (ids.length === 1) setTimeout(function () { pickFloor(ids[0], false); }, 0);
+    lineReady = function () { if (cur.f) light('f:' + book.plans[cur.f].part); else light(l.id); };
+    s.appendChild(N.footer());
+    return s;
+  }
+
+  /* a step head, Main Marks' .q-h: the number in a square, the name in capitals, a quiet hint */
+  function step(n, title, hint) {
+    var node = el('section', 'q-step');
+    var h = el('h2', 'q-h');
+    h.appendChild(el('i', null, String(n)));
+    var t = el('span', null, title);
+    h.appendChild(t);
+    var sm = el('small', null, hint || '');
+    h.appendChild(sm);
+    node.appendChild(h);
+    var body = el('div', 'q-b');
+    node.appendChild(body);
+    return { node: node, title: t, hint: sm, body: body };
+  }
+  /* bring a step into view, under the top edge, never with a jump */
+  function go(node) {
+    requestAnimationFrame(function () {
+      var y = node.getBoundingClientRect().top + window.scrollY - 12;
+      window.scrollTo({ top: y, behavior: N.reduced ? 'auto' : 'smooth' });
+    });
+  }
+
+  /* ---- arriving: the building wakes up, floor by floor, then settles -- */
+  var fromBuild = false;
+  try { fromBuild = !!sessionStorage.getItem('app.enter'); sessionStorage.removeItem('app.enter'); } catch (e) { /* plain */ }
+  function settle() {
+    if (line) { if (lineReady) lineReady(); else light(line.id); return; }
+    if (swipe.matches) { pick(); return; }
+    /* a card pointed at while the building woke keeps its light */
+    var held = document.querySelector('.l-card:hover');
+    light(held ? held.getAttribute('data-line') : '*');
+  }
+  function wake() {
+    if (N.reduced) { settle(); return; }
+    light('*');
+    setTimeout(function () { litNow = null; settle(); }, 1500);
+  }
+  if (fromBuild) {
+    var veil = el('div', 'vveil');
+    veil.style.setProperty('--vb-ground', p.ci.ground);
+    document.body.appendChild(veil);
+    /* the card's logo, painted where the projects page left it in this page's
+       first frame (project.html, build 4): it goes as the veil lifts */
+    var held = document.querySelector('.vlogo');
+    void veil.offsetWidth;
+    document.documentElement.classList.remove('v-arrive');
+    N.steady({ images: [st.img], cap: 600 }, function () {
+      requestAnimationFrame(function () {
+        if (held) held.classList.add('is-out');
+        veil.classList.add('is-out');
+        setTimeout(function () { veil.remove(); if (held) held.remove(); N.frameBg(''); }, 900);
+        setTimeout(wake, 380);
+      });
+    });
+  } else {
+    setTimeout(wake, 250);
+  }
+
+  var row = document.querySelector('.l-cards');
+  if (row) {
+    var raf = 0;
+    row.addEventListener('scroll', function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; if (litNow !== null || swipe.matches) pick(); });
+    }, { passive: true });
+  }
+  window.addEventListener('resize', function () { var k = litNow; litNow = null; light(k); });
+}());

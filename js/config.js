@@ -1,463 +1,406 @@
-/* Project definitions. Everything a non-developer might need to change is here.
- *
- * The app is multi-project: the sales agent picks a project first, then a floor,
- * then a unit. Each project carries its own inventory sheet, floors and
- * commercial terms, because those differ between Eliwah's developments.
- *
- * `CONFIG` is the *active* project. app.js reassigns it when the agent picks
- * one; every other module reads CONFIG at call time, so they follow along.
- */
+/* ------------------------------------------------------------------
+   ELIWAH GROUP: the sales app. Everything the pages read.
 
-/* Shared across every project. */
-const GLOBAL = {
-  currency: 'EGP',
+   Where each value came from is in BRANDING.md: nothing here is
+   invented. Nothing prints on a customer's document in this first
+   version: there is no offer and no price.
+   After any change: node scripts/apply-config.js
+   ------------------------------------------------------------------ */
 
-  /* Status strings that mean "this unit can be sold". Matching is
-   * case/space-insensitive, so a stray "available " from the ops team still
-   * works — but anything unrecognised is treated as NOT available, which is the
-   * safe direction to fail: better to hide a free unit than to sell a sold one. */
-  availableStatuses: ['available', 'free', 'open'],
-  reservedStatuses: ['reserved', 'on hold', 'hold', 'blocked'],
+var CONFIG = {
+  build: 12,
 
-  /* ------------------------------------------------------------ analytics --
-   * Where an issued offer is recorded. SHIPPED DISABLED: with no `url` and
-   * `key`, js/telemetry.js does nothing at all, so this can go live before the
-   * backend exists and be switched on by editing two lines.
-   *
-   * It sits on GLOBAL, so EMC and 9MC share one endpoint. WHICH project an
-   * offer belongs to is deliberately NOT set here — it is read from the active
-   * CONFIG.id when the offer goes out, because one app serves both projects and
-   * a constant here would file every 9MC offer under EMC.
-   *
-   * `key` is the Supabase ANON key and it is PUBLIC — it sits in the page
-   * source of a static site, and there is no way around that. It is safe only
-   * because the table's row-level security grants anon INSERT and nothing else,
-   * so it cannot read back a single row. Never put the service_role key here;
-   * that one bypasses RLS and would expose every project's activity. */
-  telemetry: {
-    url: 'https://ctlavvvxchusvqxbcmac.supabase.co/rest/v1/offer_events',
-    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0bGF2dnZ4Y2h1c3ZxeGJjbWFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcxMDE1MTYsImV4cCI6MjEwMjY3NzUxNn0.UsyG7D8LRh0Abno0k7QfrZ96MqjJM6FvMj8jeB8Q_c4',
-    version: 'eliwah-offers-v17',  // set to the sw.js cache name on each deploy
+  brand: {
+    name: 'Eliwah Group',
+    short: 'Eliwah Group',
+    logo: 'img/brand-logo.svg',
+    /* the monogram alone: the header on a phone, where the full lockup is too small to read */
+    logoMark: 'img/eg-mark.svg',
+    headScript: 'Eliwah',
+    headCaps: 'Group',
+    tagline: 'Our story started 15 years ago',
+    /* Build 2 (his rulings 2026-11-21): navy and white lead; lime only as a thin
+       detail. The day and night colours themselves are in css/eliwah.css (tokens);
+       these feed the app icon (white monogram on navy) and apply-config's checks. */
+    ground: '#061D5A',
+    groundDeep: '#041442',
+    groundLift: '#0B2872',
+    accent: '#FFFFFF',
+    accentDeep: '#061D5A',
+    muted: '#A3AFCB',
+    font: "'Montserrat', system-ui, sans-serif",
+    script: "'Cormorant Garamond', Georgia, serif",
+    fontsHref: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap',
+    /* the EG monogram, exactly as the logo draws it (two shapes: the top bar and the G) */
+    mark: 'M -0.783 -0.369 C -0.782 -0.474 -0.782 -0.579 -0.781 -0.685 L -0.778 -1 L 0.783 -0.997 L 0.783 -0.728 L -0.539 -0.734 C -0.538 -0.734 -0.542 -0.509 -0.542 -0.509 C -0.569 -0.509 -0.612 -0.505 -0.66 -0.481 C -0.728 -0.448 -0.767 -0.395 -0.783 -0.369 M 0.783 -0.328 L -0.551 -0.328 C -0.57 -0.328 -0.642 -0.325 -0.705 -0.271 C -0.778 -0.208 -0.781 -0.123 -0.781 -0.109 C -0.781 0.259 -0.781 0.627 -0.775 0.995 L 0.76 1 L 0.755 0.249 L 0.002 0.244 L 0.002 0.447 L 0.542 0.447 L 0.542 0.775 L -0.544 0.775 L -0.544 0.014 C -0.544 0.01 -0.547 -0.012 -0.537 -0.037 C -0.537 -0.037 -0.53 -0.054 -0.515 -0.069 C -0.477 -0.107 -0.435 -0.1 -0.429 -0.1 C -0.037 -0.099 0.391 -0.099 0.783 -0.099 Z',
+    /* the monogram's solid block (its outer edges): the sign-in opens through it and
+       "Access granted" grows it. The monogram itself has open counters, which would
+       never cover the screen. */
+    markSolid: 'M -0.783 -1 L 0.783 -1 L 0.783 1 L -0.783 1 Z',
+    sky: false
   },
-};
 
-/**
- * Floors that are the same layout repeated up a tower.
- *
- * 9MC's clinic floors run third to ninth and are identical — only the floor
- * digit in the unit code changes, so MC322 and MC922 are the same room seven
- * floors apart. They therefore share one drawing and one set of pins.
- *
- * `released: false` is only the fallback label: app.js treats a floor as live
- * the moment the sheet has rows for it, so operations can open a new floor by
- * adding rows and nothing here needs editing.
- */
-const repeatedFloors = (keys, plan, use = 'Medical') => keys.map((key) => ({
-  key,
-  label: `${key} Floor`,
-  use,
-  plan,
-  released: false,
-}));
+  /* DEMO accounts, until Eliwah Group sends the sales team */
+  usersDemo: true,
+  users: [
+    { email: 'sales@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Agent', role: 'sales' },
+    { email: 'manager@eliwah.demo', code: 'eliwah2026', name: 'Demo Sales Manager', role: 'sales_manager' }
+  ],
+  roles: {
+    sales: { label: 'Sales agent' },
+    sales_manager: { label: 'Sales manager' }
+  },
 
-/* --------------------------------------------------------- payment plans --
- * Eliwah Group's two payment plans, the same on BOTH projects (Muhanad,
- * 2026-11-05). They replace every earlier plan: the 7- to 10-year plans, the
- * three exclusive offers and Cash are all gone.
- *
- * HOW THEY WORK. The down payment and the payment after one year are shares of
- * the ORIGINAL price. The discount comes off what REMAINS after both, and the
- * rest is paid in 16 equal quarterly instalments, the first three months after
- * DELIVERY, so the last falls four years after delivery. A 1,000,000 unit:
- *   15/15: 150,000 down, 150,000 after a year, 20% off the remaining 700,000
- *          = 140,000 saved, 560,000 as 16 x 35,000
- *   20/20: 200,000 down, 200,000 after a year, 30% off the remaining 600,000
- *          = 180,000 saved, 420,000 as 16 x 26,250
- * Maintenance stays 10% of the original price, one year before delivery.
- *
- * Neither plan has an end date. `validUntil` still works if one is ever added
- * to a plan: it then leaves the app by itself after that day, Cairo time.
- */
-const PAYMENT_PLANS = [
-  { id: 'dp15', label: '15% Down Payment', down: 0.30, years: 4, afterDelivery: true,
-    remainingDiscount: 0.20,
-    downSchedule: [
-      { pct: 0.15, month: 0,  label: 'Down payment (15%)' },
-      { pct: 0.15, month: 12, label: 'After one year (15%)' },
+  demo: {
+    headline: 'Sign in, choose a project, and watch <b>each card light its floors</b>.',
+    howto: 'This is the real app, running inside an iPhone. Tap the phone to open it. Sign in, tap a project, then swipe the cards: Commercial lights the shop floors, Clinics the medical floors, Administrative the office floors.'
+  },
+
+  /* PAYMENT PLANS (9 Dec 2026). Source: Eliwah's "New Payment Plan Offers - Update-2.pdf", the client's two voice
+     notes of 1 Dec 2026 (EMC, then 9MC) and Muhanad's rules of 9 Dec 2026. Worked out by js/payplan.js.
+     All shares of the unit's TOTAL price (the list's "Total unit price"). Every instalment QUARTERLY and equal.
+       down       paid today
+       bulks      one-off payments, month after today
+       rest       what remains after the down payment and the bulks: less `off`% (a discount on the REMAINING),
+                  then equal quarters over `years`, the first at `firstMonth`
+       rent       rent income to the client: `pct`% of the total price at the end of each of the first `years` years
+     The 10% plan's first quarter is 3 months after today; the 15% plan's instalments start after 3 years.
+     Nothing is written about rent after delivery (his word, 9 Dec). The same three plans for every line of a project. */
+  paymentPlans: {
+    /* New Cairo: East Hub · EMC (PDF p.2-4, voice note 1) */
+    cairo: [
+      { id: 'rent', name: '10% down · 6 years · rent income', nameAr: '10% مقدم · 6 سنوات · عائد إيجاري', down: 10, bulks: [],
+        rest: { years: 6, firstMonth: 3, off: 0 }, rent: { pct: 4, years: 3 } },
+      { id: 'pay15', name: '15% down · 20% off the rest · 4 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 4 سنوات', down: 15,
+        bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 5 }, { month: 18, pct: 5 }],
+        rest: { years: 4, firstMonth: 36, off: 20 } },
+      { id: 'std', name: 'Standard · 10% down · 7 years', nameAr: 'القياسية · 10% مقدم · 7 سنوات', down: 10, bulks: [],
+        rest: { years: 7, firstMonth: 3, off: 0 } }
     ],
-    blurb: '15% down payment and 15% after one year, then a 20% discount on the remaining amount, which is paid quarterly over 4 years starting three months after delivery' },
-  { id: 'dp20', label: '20% Down Payment', down: 0.40, years: 4, afterDelivery: true,
-    remainingDiscount: 0.30,
-    downSchedule: [
-      { pct: 0.20, month: 0,  label: 'Down payment (20%)' },
-      { pct: 0.20, month: 12, label: 'After one year (20%)' },
+    /* New Capital: Key Mall, Circle Mall (and Blue Sky) (PDF p.5, 6, 9) */
+    capital: [
+      { id: 'rent', name: '10% down · 7 years · rent income', nameAr: '10% مقدم · 7 سنوات · عائد إيجاري', down: 10, bulks: [],
+        rest: { years: 7, firstMonth: 3, off: 0 }, rent: { pct: 5, years: 3 } },
+      { id: 'pay15', name: '15% down · 20% off the rest · 5 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 5 سنوات', down: 15,
+        bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 5 }, { month: 18, pct: 5 }],
+        rest: { years: 5, firstMonth: 36, off: 20 } },
+      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: 'القياسية · 10% مقدم · 8 سنوات', down: 10, bulks: [],
+        rest: { years: 8, firstMonth: 3, off: 0 } }
     ],
-    blurb: '20% down payment and 20% after one year, then a 30% discount on the remaining amount, which is paid quarterly over 4 years starting three months after delivery' },
-];
+    /* New Capital: 99 Mall · 9MC (PDF p.7-9; voice note 2: "15% today, 5 after 6 months, 10 after a year") */
+    capital99: [
+      { id: 'rent', name: '10% down · 7 years · rent income', nameAr: '10% مقدم · 7 سنوات · عائد إيجاري', down: 10, bulks: [],
+        rest: { years: 7, firstMonth: 3, off: 0 }, rent: { pct: 4, years: 3 } },
+      { id: 'pay15', name: '15% down · 20% off the rest · 4 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 4 سنوات', down: 15,
+        bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 10 }],
+        rest: { years: 4, firstMonth: 36, off: 20 } },
+      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: 'القياسية · 10% مقدم · 8 سنوات', down: 10, bulks: [],
+        rest: { years: 8, firstMonth: 3, off: 0 } }
+    ]
+  },
 
-/**
- * Today's date in Cairo, as 'YYYY-MM-DD'. An offer ends at Cairo midnight
- * whatever zone the agent's phone is set to.
- *
- * If the phone cannot give Cairo time, assume the latest Cairo can be (UTC+3)
- * so an offer ends a little early rather than running past its date.
- */
-function cairoToday(now = new Date()) {
-  try {
-    const s = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(now);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  } catch (e) { /* fall through */ }
-  return new Date(now.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
-}
+  /* INCENTIVES for the WhatsApp post (9 Dec 2026, his word; Eliwah's "Commation" slides): the brokerage SALES agent's
+     and MANAGER's incentive, % of the final price (after the discount). The company commission is deliberately NOT
+     here: it is never written in a post, and this file is published with the app. */
+  incentives: {
+    capital: { sales: 2, manager: 1 },
+    capital99: { sales: 2, manager: 1 },
+    cairo: { sales: 1.5, manager: 0.5 }
+  },
 
-/** A plan with no end date is always live; an offer is live up to and including its last day. */
-const planIsLive = (plan, today = cairoToday()) => !plan.validUntil || today <= plan.validUntil;
-
-const PROJECTS = [
-  {
-    ...GLOBAL,
-    id: 'emc',
-    name: 'EMC',
-    /* "EastHUB", not "Eliwah" — confirmed by the user 2026-08-22. This said
-     * Eliwah Medical Center from the first build and it was wrong, so every
-     * offer issued before this date carries the wrong project name. */
-    subtitle: 'EastHUB Medical Center',
-    location: 'El Yasmeen, New Cairo',
-    blurb: 'Multi-specialty medical center · G+3',
-    card: 'assets/pdf/hero.jpg',
-    live: true,
-    planKey: 'emc',                   // geometry set in js/plan.js
-    heroImage: 'assets/pdf/hero.jpg',
-    planPrint: 'assets/pdf/plan-3rd.jpg',
-    tagline: 'THE FUTURE OF HEALTHCARE',
-
-    /* Everything the PDF prints about the project itself. All of it comes from
-     * the client's own fact sheet — nothing here is written by us, because it
-     * goes out over Eliwah's name. `story` is page 2, `place` is page 3. */
-    story: {
-      title: 'More than a medical center',
-      text: 'EMC is a modern multi-specialty medical center designed to deliver comprehensive outpatient healthcare in one '
-        + 'location. Professionally managed and operated to international healthcare standards, it combines an expert medical '
-        + 'team, advanced medical technology and a fully digital patient journey — from online booking and electronic medical '
-        + 'records through to consultation, diagnostics and follow-up care.',
-      advantages: [
-        'Multi-specialty medical clinic', 'Professional clinic management',
-        'Patient-centered care', 'Leading insurance partnerships',
-        'Digital appointment management', 'Electronic medical records',
-        'Executive health checkups', "Women's & children's healthcare",
+  projects: [
+    {
+      id: 'n99',
+      /* build 12: the Arabic offer's words (his word, 9 Dec: the post or the PDF in Arabic) */
+      ar: { place: 'العاصمة الإدارية الجديدة', where: 'MU23 · قطعة N1', kind: 'برجان',
+        facts: [['الإنشاء', 'أرضي + 9 أدوار + 2 بدروم جراج'], ['البرجان', '99 Mall (إداري) · 9MC (عيادات)'], ['المساحات', 'تبدأ من 22 م²'], ['البلازا', '4,000 م²']],
+        lines: { commercial: ['تجاري', 'محلات · مطاعم وكافيهات'], clinics: ['عيادات', 'طبي'], admin: ['إداري', 'مكاتب'] } },
+      /* 9 Dec 2026, his word: "close 9MC and EMC lights" while the product type is chosen; Circle keeps them */
+      lights: false,
+      location: 'img/loc-capital.jpg',
+      plans: 'capital99',
+      name: '99 Mall · 9MC',
+      logo: 'img/n99-logo.svg',
+      place: 'New Capital',
+      where: 'MU23 · Plot N1',
+      kind: 'Two towers',
+      card: 'img/n99-card.jpg',
+      /* ground: the Night page colour (build 4). The card's logo grows on it and the
+         project page arrives on it, so the hand-over has no colour step (build 3's
+         #1B1A1A grey did). 'place' groups the projects page's tabs. */
+      ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
+      facts: [
+        { k: 'Structure', v: 'Ground + 9 floors + 2 parking levels' },
+        { k: 'Towers', v: '99 Mall (offices) · 9MC (clinics)' },
+        { k: 'Spaces', v: 'From 22 m²' },
+        { k: 'Plaza', v: '4,000 m²' }
       ],
-      renders: ['assets/pdf/render-street.jpg', 'assets/pdf/render-plaza.jpg'],
+      factsSource: 'Eliwah Group company profile (99 Mall and 9MC pages); 99 Mall fact sheet p.8.',
+      planStep: 'Choose a floor',
+      stage: {
+        img: 'img/n99-stage.jpg',
+        w: 1280, h: 1065,
+        view: [70, 205, 1000, 715],
+        order: ['pod', 'mc', 'med', 'admin'],
+        parts: {
+          pod: [[118, 698], [438, 680], [438, 735], [716, 735], [716, 705], [870, 705], [1000, 740], [1000, 890], [118, 905]],
+          mc: [[126, 330], [438, 300], [438, 680], [126, 698]],
+          med: [[716, 616], [870, 616], [1000, 679], [1000, 740], [870, 705], [716, 705]],
+          admin: [[716, 379], [870, 374], [1000, 517], [1000, 679], [870, 616], [716, 616]]
+        },
+        partName: { pod: 'Ground to 2nd floor', mc: '9MC 3rd to 9th', med: '99 Mall 3rd and 4th', admin: '99 Mall 5th to 9th' }
+      },
+      lines: [
+        {
+          id: 'commercial', name: 'Commercial', kind: 'Shops · F&B',
+          parts: ['pod'],
+          where: 'Ground to 2nd floor, both towers',
+          pic: 'img/line-n99-commercial.jpg',
+          facts: [
+            { k: 'Ground floor', v: 'Food & beverage' },
+            { k: 'First floor', v: 'Retail' },
+            { k: 'Second floor', v: 'Food court' }
+          ]
+        },
+        {
+          id: 'clinics', name: 'Clinics', kind: 'Medical',
+          parts: ['mc', 'med'],
+          where: '9MC 3rd to 9th · 99 Mall 3rd and 4th',
+          pic: 'img/line-n99-clinics.jpg',
+          operator: '9MC operated by Healthy Care Medical Group',
+          facts: [
+            { k: '9MC tower', v: '3rd to 9th floor' },
+            { k: '99 Mall tower', v: '3rd and 4th floor' },
+            { k: '9MC', v: '30+ medical specialties' }
+          ]
+        },
+        {
+          id: 'admin', name: 'Administrative', kind: 'Offices',
+          parts: ['admin'],
+          where: '99 Mall 5th to 9th',
+          pic: 'img/line-n99-admin.jpg',
+          operator: 'Managed by InCommercial',
+          facts: [
+            { k: 'Floors', v: '5th to 9th, 99 Mall tower' }
+          ]
+        }
+      ]
     },
-
-    place: {
-      heading: 'El Yasmeen, New Cairo',
-      map: 'assets/pdf/map.jpg',
-      // Only the landmarks actually labelled on the map itself.
-      note: 'On Al Sadat Axis  ·  Manchester International School  ·  Salahaldin International School',
-    },
-
-    contact: { web: 'www.eliwahgroup.com', address: 'El Yasmeen, New Cairo' },
-
-    /* ---- the WhatsApp post (js/post.js) ----
-     * `body` is the project story that goes out under a unit in "long" mode. It
-     * is TRANSCRIBED FROM THE SALES TEAM'S OWN POST (2026-08-22), not written
-     * here — it goes out over Eliwah's name and the team is already sending
-     * this exact wording by hand. Edit it here and every agent's post changes;
-     * that is the point of the feature.
-     *
-     * The project is "EastHUB Medical Center". Confirmed by the user
-     * 2026-08-22, settling a disagreement between the sales team's own post and
-     * this file, which had said "Eliwah Medical Center" since the first build —
-     * and had therefore printed the wrong name on every offer issued so far. */
-    post: {
-      title: '🏥 EMC | EastHUB Medical Center',
+    {
+      id: 'east',
+      /* build 12: the Arabic offer's words (his word, 9 Dec: the post or the PDF in Arabic) */
+      ar: { place: 'القاهرة الجديدة', where: 'الياسمين', kind: 'مول ومركز طبي',
+        facts: [['الإنشاء', 'أرضي سفلي + أرضي + 3 أدوار + جراج'], ['مساحة المشروع', '3,000 م²'], ['الوصول', '5 دقائق من مدينة الرحاب · 7 دقائق من شارع التسعين الجنوبي']],
+        lines: { commercial: ['تجاري', 'East Hub Mall'], clinics: ['عيادات', 'مركز EMC الطبي'] } },
+      lights: false,
+      plans: 'cairo',
+      name: 'East Hub · EMC',
+      logo: 'img/east-logo.svg',
       place: 'New Cairo',
-      unitNoun: 'عيادة طبية',
-      unitNounEn: 'Medical clinic',
-      body: `في EMC احنا مش بنبني مركز طبي وبس… احنا بنبني منظومة طبية متكاملة، لأن نجاح أي مشروع بيبدأ من اختيار الشركاء الصح.
-
-وعشان كده اخترنا نخبة من أفضل المتخصصين في كل جزء في المشروع.
-
-🏗 Engineering Consultant
-OY Studio
-الاستشاري الهندسي اللي صمم المشروع على أحدث المعايير العالمية، عشان يقدم بيئة طبية عصرية بتجمع بين الجودة والابتكار والاستدامة.
-
-🏢 Commercial Management & Operation
-HPM × One Way
-إدارة وتشغيل احترافي للمشروع، بيرفع نسب الإشغال وبيزود القيمة الاستثمارية، وبيقدم تجربة مميزة للملاك والأطباء والزوار.
-
-💻 Technology Partner
-VOOM
-شريك التكنولوجيا المسؤول عن تطبيق أحدث حلول Smart Building و Digital Twin والتحول الرقمي.
-
-📊 Medical Financial & Feasibility Consultant
-تشاور للاستشارات المالية ودراسات الجدوى للمشروعات الطبية، المسؤولة عن الدراسات المالية والتشغيلية، وبناء نموذج اقتصادي يضمن استمرار المشروع وأعلى عائد.`,
-      /* The English post (Muhanad, 2026-11-05), translated from the Arabic above. */
-      bodyEn: `At EMC, we are not just building a medical center… we are building a complete healthcare ecosystem, because the success of any project starts with choosing the right partners.
-
-That is why we chose some of the best specialists for every part of the project.
-
-🏗 Engineering Consultant
-OY Studio
-The engineering consultant who designed the project to the latest international standards, creating a modern medical environment that brings together quality, innovation and sustainability.
-
-🏢 Commercial Management & Operation
-HPM × One Way
-Professional management and operation that raises occupancy and investment value, and delivers an outstanding experience for owners, doctors and visitors.
-
-💻 Technology Partner
-VOOM
-The technology partner responsible for the latest Smart Building, Digital Twin and digital transformation solutions.
-
-📊 Medical Financial & Feasibility Consultant
-Tashawor (تشاور), financial consulting and feasibility studies for medical projects: responsible for the financial and operational studies, and for an economic model that secures the project's continuity and the highest return.`,
-    },
-
-    /* Live inventory. Published via File > Share > Publish to web > CSV.
-     * gviz is primary: it echoes the caller's Origin (so fetch works from any
-     * host) and sends Cache-Control: no-cache, so every load is current.
-     * The /export endpoint is the fallback — same data, one redirect. */
-    sheetId: '1NBz7U_SXfGJjnPQXMvEmUmhNTv3RnjEFJc0-JUS7Wlk',
-    sheetTab: 'Third',
-    get sheetUrls() {
-      return [
-        `https://docs.google.com/spreadsheets/d/${this.sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(this.sheetTab)}`,
-        `https://docs.google.com/spreadsheets/d/${this.sheetId}/export?format=csv`,
-      ];
-    },
-
-    /* Ground and First are retail, Second and Third are medical.
-     * `released: false` floors render as "Coming Soon" — but this is only the
-     * fallback label. If the sheet ever contains rows for a floor, that floor
-     * goes live automatically; see app.js. Nothing here needs editing for that. */
-    floors: [
-      { key: 'Ground', label: 'Ground Floor', use: 'Retail',  plan: null, released: false },
-      { key: 'First',  label: 'First Floor',  use: 'Retail',  plan: null, released: false },
-      { key: 'Second', label: 'Second Floor', use: 'Medical', plan: 'assets/plan-3rd.jpg', released: false },
-      { key: 'Third',  label: 'Third Floor',  use: 'Medical', plan: 'assets/plan-3rd.jpg', released: true },
-    ],
-
-    /* Commercial terms, as given by Eliwah Group. Delivery moved from 2.5 to 3
-     * years with the new plans (Muhanad, 2026-11-05). Maintenance is a single
-     * payment one year before delivery; rounding is absorbed by the final
-     * instalment; no extra fees. */
-    deliveryMonths: 36,               // 3 years
-    maintenanceRate: 0.10,            // 10% of the original (pre-discount) price
-    maintenanceDueMonth: 24,          // one year before delivery
-    instalmentEveryMonths: 3,         // quarterly
-
-    /* Every plan, expired offers included. The app reads `plans`, below, which
-     * drops an offer the day after it ends. */
-    allPlans: PAYMENT_PLANS,
-    get plans() { return this.allPlans.filter((p) => planIsLive(p)); },
-  },
-
-  {
-    ...GLOBAL,
-    id: 'mc9',
-    name: '9MC',
-    subtitle: '99 Medical Center',
-    location: 'MU23, New Capital',
-    blurb: '37 clinics per floor · third to ninth',
-    card: 'assets/projects/9mc.jpg',
-    live: true,
-    planKey: 'mc9',
-    /* Deliberately NOT the card render. That one has the Eliwah logo and the
-     * 9MC badge baked into its corners, and the cover crops the top off a
-     * 16:9 image, so both got sliced in half. This render is clean, which lets
-     * the PDF place the branding itself and match EMC's cover. */
-    heroImage: 'assets/pdf/render-9mc-aerial.jpg',
-    planPrint: 'assets/pdf/plan-9mc.jpg',
-    tagline: 'THE FUTURE OF HEALTHCARE',
-
-    /* From the 9MC fact sheet — its own wording, not EMC's. Before this existed
-     * the 9MC offer printed EMC's description, EMC's renders and a map of New
-     * Cairo, which is the wrong city. */
-    story: {
-      title: 'A complete healthcare destination',
-      text: 'A comprehensive healthcare destination that brings together medical clinics, laboratories, diagnostic imaging, '
-        + 'pharmacies and a full range of healthcare services under one roof. Managed and operated by a specialized healthcare '
-        + 'management company in accordance with international best practices, with a fully digital patient journey from '
-        + 'appointment booking through consultation, treatment and follow-up.',
-      advantages: [
-        '30+ medical specialties', 'Professional healthcare operator',
-        'AI-powered healthcare', 'Smart medical center',
-        '9MC mobile app', 'Leading insurance network',
-        'Executive health check center', 'Advanced diagnostics & imaging',
+      where: 'El Yasmeen',
+      kind: 'Mall and medical center',
+      card: 'img/east-card.jpg',
+      ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
+      facts: [
+        { k: 'Structure', v: 'Lower ground + ground + 3 floors + parking' },
+        { k: 'Project area', v: '3,000 m²' },
+        { k: 'Access', v: '5 min from Rehab City · 7 min from South 90th St' }
       ],
-      renders: ['assets/pdf/render-9mc-street.jpg', 'assets/pdf/render-9mc-aerial.jpg'],
+      factsSource: 'Eliwah Group company profile (East Hub and EMC pages); East Hub Mall fact sheet p.8.',
+      planStep: 'Choose a floor',
+      stage: {
+        img: 'img/east-stage.jpg',
+        w: 1280, h: 1053,
+        view: [100, 150, 1080, 560],
+        order: ['cl', 'cr', 'ml', 'mr'],
+        parts: {
+          cl: [[130, 395], [300, 398], [478, 402], [478, 640], [300, 645], [160, 640], [130, 600]],
+          cr: [[752, 395], [900, 392], [1092, 398], [1080, 575], [1070, 640], [752, 642]],
+          ml: [[130, 250], [300, 262], [478, 282], [478, 402], [300, 398], [130, 395]],
+          mr: [[752, 285], [900, 285], [1092, 290], [1092, 398], [900, 392], [752, 395]]
+        },
+        partName: { cl: 'Lower ground to 1st', cr: 'Lower ground to 1st', ml: '2nd and 3rd', mr: '2nd and 3rd' }
+      },
+      lines: [
+        {
+          id: 'commercial', name: 'Commercial', kind: 'East Hub Mall',
+          parts: ['cl', 'cr'],
+          where: 'Lower ground to 1st floor',
+          pic: 'img/line-east-commercial.jpg',
+          operator: 'Managed by HPM',
+          facts: [
+            { k: 'Lower ground', v: 'From 22 m²' },
+            { k: 'Ground floor', v: 'From 23 m²' },
+            { k: 'First floor', v: 'From 23 m²' }
+          ]
+        },
+        {
+          id: 'clinics', name: 'Clinics', kind: 'EMC medical center',
+          parts: ['ml', 'mr'],
+          where: '2nd and 3rd floor',
+          pic: 'img/line-east-clinics.jpg',
+          operator: 'Operated by Operator Healthcare Services',
+          facts: [
+            { k: 'Second floor', v: 'From 20 m²' },
+            { k: 'Third floor', v: 'From 20 m²' }
+          ]
+        }
+      ]
     },
-
-    place: {
-      heading: 'MU23, New Capital',
-      map: 'assets/pdf/map-9mc.jpg',
-      text: '9MC is strategically located in the heart of MU23, the main gateway to the New Administrative Capital, '
-        + 'positioned between the residential districts, the Government District and the Central Business District (CBD), '
-        + 'and adjacent to the International Sports City.',
-      note: 'Green River  ·  Iconic Tower  ·  Medical City  ·  Knowledge City  ·  Sports City',
+    {
+      id: 'key',
+      /* build 12: the Arabic offer's words (his word, 9 Dec: the post or the PDF in Arabic) */
+      ar: { place: 'العاصمة الإدارية الجديدة', where: 'MU23 · قطعة G13', kind: 'متعدد الاستخدامات',
+        facts: [['الإنشاء', 'أرضي + 9 أدوار + 3 بدروم جراج'], ['مساحة المشروع', '2,833 م²'], ['الموقع', 'بين R2 وR3، القطعة الثانية من محور الأمل']],
+        lines: { commercial: ['تجاري', 'محلات · مطاعم وكافيهات'], medical: ['طبي', 'عيادات'], admin: ['إداري', 'مكاتب'], apartments: ['شقق فندقية', 'سكني'] } },
+      location: 'img/loc-capital.jpg',
+      plans: 'capital',
+      name: 'Key Mall',
+      /* 9 Dec 2026, his word: "key mall is the one to be coming soon as it is not yet traced" (handoff to sales on 10 Dec).
+         Shown dimmed, never opened (project.js sends a soon project back to the list). Remove to open it. */
+      soon: true,
+      logo: 'img/key-logo.svg',
+      place: 'New Capital',
+      where: 'MU23 · Plot G13',
+      kind: 'Mixed-use',
+      card: 'img/key-card.jpg',
+      ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
+      facts: [
+        { k: 'Structure', v: 'Ground + 9 floors + 3 parking levels' },
+        { k: 'Project area', v: '2,833 m²' },
+        { k: 'Location', v: 'Between R2 and R3, 2nd plot from Al Amal Axis' }
+      ],
+      factsSource: 'Eliwah Group company profile (Key Mall pages).',
+      planStep: 'Choose a floor',
+      stage: {
+        img: 'img/key-stage.jpg',
+        w: 1140, h: 1152,
+        view: [90, 40, 960, 940],
+        order: ['com', 'med', 'admin', 'apts'],
+        /* build 8 (22 Nov 2026): MEASURED floor lines, not placed by eye: tower slabs by row brightness, the curved
+           middle by its bright slab edges fitted as arcs and matched to the tower floors (scripts/make-key-tracer.js
+           opens them in the curves tracer for a hand correction) */
+        parts: {
+          com: [[152, 612], [268, 608], [326, 612], [416, 607], [420, 614], [436, 614], [452, 614], [468, 613], [484, 613], [500, 613], [516, 612], [532, 612], [548, 612], [564, 612], [580, 612], [596, 612], [612, 612], [628, 612], [644, 612], [660, 613], [676, 613], [692, 613], [708, 614], [724, 614], [732, 614], [736, 606], [812, 612], [876, 611], [988, 611], [988, 935], [152, 945]],
+          med: [[152, 531], [268, 526], [326, 530], [416, 533], [420, 561], [436, 561], [452, 562], [468, 562], [484, 563], [500, 563], [516, 564], [532, 564], [548, 564], [564, 564], [580, 564], [596, 564], [612, 564], [628, 564], [644, 563], [660, 563], [676, 563], [692, 562], [708, 562], [724, 561], [732, 561], [736, 530], [812, 530], [876, 533], [988, 529], [988, 611], [876, 611], [812, 612], [736, 606], [732, 614], [724, 614], [708, 614], [692, 613], [676, 613], [660, 613], [644, 612], [628, 612], [612, 612], [596, 612], [580, 612], [564, 612], [548, 612], [532, 612], [516, 612], [500, 613], [484, 613], [468, 613], [452, 614], [436, 614], [420, 614], [416, 607], [326, 612], [268, 608], [152, 612]],
+          admin: [[152, 202], [268, 205], [326, 209], [416, 211], [420, 344], [436, 350], [452, 354], [468, 358], [484, 362], [500, 365], [516, 367], [532, 369], [548, 371], [564, 371], [580, 371], [596, 371], [612, 370], [628, 369], [644, 367], [660, 364], [676, 361], [692, 357], [708, 353], [724, 348], [732, 346], [736, 215], [812, 206], [876, 216], [988, 204], [988, 529], [876, 533], [812, 530], [736, 530], [732, 561], [724, 561], [708, 562], [692, 562], [676, 563], [660, 563], [644, 563], [628, 564], [612, 564], [596, 564], [580, 564], [564, 564], [548, 564], [532, 564], [516, 564], [500, 563], [484, 563], [468, 562], [452, 562], [436, 561], [420, 561], [416, 533], [326, 530], [268, 526], [152, 531]],
+          apts: [[152, 124], [268, 129], [326, 130], [416, 130], [420, 296], [436, 302], [452, 306], [468, 310], [484, 314], [500, 317], [516, 319], [532, 321], [548, 322], [564, 323], [580, 323], [596, 323], [612, 322], [628, 321], [644, 319], [660, 316], [676, 313], [692, 309], [708, 305], [724, 300], [732, 298], [736, 132], [812, 129], [876, 139], [988, 123], [988, 204], [876, 216], [812, 206], [736, 215], [732, 346], [724, 348], [708, 353], [692, 357], [676, 361], [660, 364], [644, 367], [628, 369], [612, 370], [596, 371], [580, 371], [564, 371], [548, 371], [532, 369], [516, 367], [500, 365], [484, 362], [468, 358], [452, 354], [436, 350], [420, 344], [416, 211], [326, 209], [268, 205], [152, 202]],
+        },
+        /* build 8: each card has its own lit picture = this picture in the evening, with ONLY the light of a Nano Banana
+           render added inside the part (scripts/ai-light.js); the AI picture itself is never shown */
+        lit: { com: 'img/key-ai-com.jpg', med: 'img/key-ai-med.jpg', admin: 'img/key-ai-admin.jpg', apts: 'img/key-ai-apts.jpg' },
+        /* his choice (22 Nov): a card shows HIS Nano Banana picture as it is, whole (lined up on this frame). Admin is his
+           5th-7th picture + the 8th floor from his top-two picture (scripts/ai-merge-floor.js: the seam is found on the slab) */
+        whole: ['com', 'med', 'admin', 'apts'],
+        partName: { com: 'Ground to 3rd floor', med: '4th floor', admin: '5th to 8th floor', apts: '9th floor' }
+      },
+      lines: [
+        {
+          id: 'commercial', name: 'Commercial', kind: 'Shops · F&B',
+          parts: ['com'],
+          pic: 'img/line-key-commercial.jpg',
+          operator: 'Managed by HPM',
+          facts: [
+            { k: 'Ground floor', v: 'Food & beverage' },
+            { k: 'First floor', v: 'Retail' },
+            { k: '2nd and 3rd', v: 'Food court' }
+          ]
+        },
+        {
+          id: 'medical', name: 'Medical', kind: 'Clinics',
+          parts: ['med'],
+          pic: 'img/line-key-medical.jpg',
+          facts: [
+            { k: 'Floor', v: '4th' }
+          ]
+        },
+        {
+          id: 'admin', name: 'Administrative', kind: 'Offices',
+          parts: ['admin'],
+          pic: 'img/line-key-admin.jpg',
+          facts: [
+            { k: 'Floors', v: '5th to 8th' },
+            { k: 'Facilities', v: 'Meeting rooms · printing center' }
+          ]
+        },
+        {
+          id: 'apartments', name: 'Service apartments', kind: 'Residential',
+          parts: ['apts'],
+          pic: 'img/line-key-apartments.jpg',
+          facts: [
+            { k: 'Floor', v: '9th' },
+            { k: 'Services', v: 'Housekeeping' }
+          ]
+        }
+      ]
     },
-
-    contact: {
-      web: 'www.eliwahgroup.com',
-      address: 'MU23, New Capital',
-      // No phone number on the offer — removed at the client's request
-      // (2026-08-13). pdf.js filters out absent fields, so the footer just
-      // closes up. Do not put one back without asking.
-      email: '9mc@eliwahgroup.com',
-    },
-
-    /* Transcribed from the 9MC sales post (2026-08-22) — its own wording, not
-     * EMC's, for the same reason `story` is: before that existed the 9MC offer
-     * printed EMC's description and a map of the wrong city.
-     *
-     * `finish` is a 9MC-only line. Its clinics are sold finished and furnished
-     * and the team leads with that, because it is the difference between this
-     * project and a shell unit down the road. EMC has no equivalent. */
-    post: {
-      title: '🏥 9MC | The Future of Healthcare',
-      place: 'MU23, New Capital',
-      unitNoun: 'عيادة طبية',
-      unitNounEn: 'Medical clinic',
-      finish: 'عيادة متشطبة ومفروشة فرش طبي',
-      finishEn: 'Fully finished and furnished with medical furniture',
-      closing: 'The Future of Healthcare… Starts Here.',
-      body: `📍 على محور الأمل الرئيسي، بين الحي السكني الثاني والثالث، في قلب MU23… مشروع هيغيّر مفهوم الـ Medical Center في العاصمة الإدارية.
-
-في وسط أعلى كثافة سكانية في المنطقة، أكتر من 300,000 نسمة… بدأنا بأهم خطوة في أي مشروع ناجح:
-🤝 اختيار الشركاء الصح.
-
-━━━━━━━━━━
-
-🏥 Medical Operator | Healthy Care
-من أقوى شركات تشغيل وإدارة المراكز الطبية في مصر، بخبرة كبيرة وسجل ناجح في تشغيل مشروعات طبية كتير. Healthy Care هي اللي هتقود التشغيل جوه 9MC بأعلى المعايير، وتضمن إن المشروع يبدأ تشغيل فعلي من يوم الافتتاح.
-
-━━━━━━━━━━
-
-ليه 9MC مختلف؟
-
-لأننا مش بنبيع عيادات وبس… احنا بنبني وجهة طبية متكاملة (Healthcare Destination) قايمة على تشغيل حقيقي، وأقوى الشركاء، وأحدث التكنولوجيا.
-
-وعشان كده المشروع بيقدم:
-
-✅ منظومة تشغيل احترافية جاهزة من يوم الافتتاح.
-✅ تشغيل وإدارة Healthy Care، صاحبة الخبرة في تشغيل المراكز الطبية في كل مصر.
-✅ تطبيق خاص بـ 9MC لإدارة المشروع بالكامل، وحجز المواعيد، والخدمات الطبية، وربط المرضى بالأطباء من أول يوم.
-✅ أحدث تقنيات Smart Healthcare و Digital Twin والذكاء الاصطناعي في الإدارة والتشغيل.
-✅ تصميم متوافق مع متطلبات الجودة والاعتماد الصحي GAHAR، مع العمل على استيفاء الاشتراطات.
-✅ تشغيل حقيقي على أرض الواقع، بيرفع نسب التشغيل والقيمة الاستثمارية للوحدات، وبيقدم تجربة متكاملة للطبيب والمريض والمستثمر.
-
-━━━━━━━━━━
-
-9MC مش مجرد مبنى فيه عيادات… ده وجهة طبية متكاملة بتجمع بين:
-
-✔️ تصميم عالمي.
-✔️ إدارة وتشغيل احترافي.
-✔️ تكنولوجيا ذكية.
-✔️ تشغيل طبي بقيادة Healthy Care.
-✔️ تطبيقات ذكية ومنظومة رقمية متكاملة من أول يوم.
-
-دي مش مجرد بداية مشروع… دي بداية معيار جديد للمشروعات الطبية في مصر.`,
-      /* The English post (Muhanad, 2026-11-05), translated from the Arabic above. */
-      bodyEn: `📍 On the main Al Amal Axis, between the Second and Third Residential Districts, in the heart of MU23… a project set to redefine the Medical Center in the New Administrative Capital.
-
-In the area's highest population density, more than 300,000 residents… we started with the most important step in any successful project:
-🤝 Choosing the right partners.
-
-━━━━━━━━━━
-
-🏥 Medical Operator | Healthy Care
-One of the strongest medical center operators in Egypt, with wide experience and a successful track record across many medical projects. Healthy Care will lead operations inside 9MC to the highest standards, and make sure the project is truly operating from opening day.
-
-━━━━━━━━━━
-
-Why is 9MC different?
-
-Because we don't just sell clinics… we are building a complete Healthcare Destination, built on real operation, the strongest partners and the latest technology.
-
-That is why the project offers:
-
-✅ A professional operating system, ready from opening day.
-✅ Operation and management by Healthy Care, experienced in running medical centers across Egypt.
-✅ A dedicated 9MC app to manage the whole project, book appointments and medical services, and connect patients with doctors from day one.
-✅ The latest Smart Healthcare, Digital Twin and AI technologies in management and operation.
-✅ A design aligned with GAHAR quality and health accreditation requirements, with work under way to meet them.
-✅ Real operation on the ground that raises occupancy and the investment value of the medical units, with a complete experience for doctor, patient and investor.
-
-━━━━━━━━━━
-
-9MC is not just a building with clinics… it is a complete healthcare destination that brings together:
-
-✔️ World-class design.
-✔️ Professional management and operation.
-✔️ Smart technology.
-✔️ Medical operation led by Healthy Care.
-✔️ Smart apps and a fully integrated digital system from day one.
-
-This is not just the start of a project… it is the start of a new standard for medical projects in Egypt.`,
-    },
-
-    sheetId: '17E11ww-CyTDu8ro4xXRiEji2COiv-CpTNTRAvVb8qtY',
-    sheetTab: '',                     // first tab
-    get sheetUrls() {
-      const tab = this.sheetTab ? `&sheet=${encodeURIComponent(this.sheetTab)}` : '';
-      return [
-        `https://docs.google.com/spreadsheets/d/${this.sheetId}/gviz/tq?tqx=out:csv${tab}`,
-        `https://docs.google.com/spreadsheets/d/${this.sheetId}/export?format=csv`,
-      ];
-    },
-
-    /* Third to ninth are clinic floors and all the same drawing — see
-     * repeatedFloors above. Ninth is flagged released because it is the floor
-     * currently selling; the rest light up on their own as soon as operations
-     * put rows for them in the sheet. */
-    floors: [
-      ...repeatedFloors(['Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'], 'assets/plan-9mc.jpg'),
-      { key: 'Ninth', label: 'Ninth Floor', use: 'Medical', plan: 'assets/plan-9mc.jpg', released: true },
-    ],
-
-    /* Delivery is 3.5 years. Maintenance is 10% of the original price, one
-     * year before delivery, on both plans (Muhanad, 2026-11-05). */
-    deliveryMonths: 42,               // 3.5 years
-    maintenanceRate: 0.10,
-    maintenanceDueMonth: 30,          // one year before delivery
-    instalmentEveryMonths: 3,
-
-    /* Every plan, expired offers included. The app reads `plans`, below, which
-     * drops an offer the day after it ends. */
-    allPlans: PAYMENT_PLANS,
-    get plans() { return this.allPlans.filter((p) => planIsLive(p)); },
-
-    /* Units withheld from sale regardless of what the sheet says. They still
-     * show on the plan (greyed, with the reason) so nobody wonders where they
-     * went, but they cannot be selected or put in an offer. Add entries here as
-     * `CODE: 'reason shown to the agent'`. */
-    excludedUnits: {},
-
-    /* Corrections applied on top of the sheet, per unit — `CODE: { area, reason }`.
-     *
-     * For when the sheet and the architectural drawing disagree and the drawing
-     * has been accepted as right. An override replaces the area and re-derives
-     * the meter price from the total price, so the offer still foots: area ×
-     * meter price = the price operations set. The total price is never
-     * overridden; that number belongs to the sheet.
-     *
-     * Empty on purpose. MC922 used to be here, forcing the drawing's 19 m² over
-     * the sheet's 23 m². Operations have since confirmed 23 m² is correct and
-     * withdrawn the unit, so the override was wrong and has been removed — the
-     * app follows the sheet. The 2026-10-01 drawing now prints 23 m² for clinic
-     * 22 too, so the two sources agree if the unit returns. */
-    unitOverrides: {},
-  },
-];
-
-/** The active project. Reassigned by app.js when the agent picks one. */
-let CONFIG = PROJECTS[0];
-
-function setProject(id) {
-  CONFIG = PROJECTS.find((p) => p.id === id) || PROJECTS[0];
-  return CONFIG;
-}
-
-if (typeof module !== 'undefined') module.exports = { CONFIG, PROJECTS, setProject, cairoToday, planIsLive };
+    {
+      id: 'circle',
+      /* build 12: the Arabic offer's words (his word, 9 Dec: the post or the PDF in Arabic) */
+      ar: { place: 'العاصمة الإدارية الجديدة', where: 'MU23 · قطعة H4', kind: 'متعدد الاستخدامات',
+        facts: [['الإنشاء', 'أرضي + 9 أدوار + 3 بدروم جراج'], ['مساحة المشروع', '2,936 م²'], ['الإطلالة', 'على البرج الأيقوني، من الدور الرابع فأعلى']],
+        lines: { commercial: ['تجاري', 'محلات · مطاعم وكافيهات'], medical: ['طبي', 'عيادات'], admin: ['إداري', 'مكاتب'] } },
+      location: 'img/loc-capital.jpg',
+      plans: 'capital',
+      name: 'Circle Mall',
+      logo: 'img/circle-logo.svg',
+      place: 'New Capital',
+      where: 'MU23 · Plot H4',
+      kind: 'Mixed-use',
+      card: 'img/circle-card.jpg',
+      ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
+      facts: [
+        { k: 'Structure', v: 'Ground + 9 floors + 3 parking levels' },
+        { k: 'Project area', v: '2,936 m²' },
+        { k: 'View', v: 'The Iconic Tower, from the 4th floor up' }
+      ],
+      factsSource: 'Eliwah Group company profile (Circle Mall pages); Circle Mall fact sheet p.7.',
+      planStep: 'Choose a floor',
+      stage: {
+        img: 'img/circle-stage.jpg',
+        w: 1080, h: 1080,
+        view: [110, 218, 880, 800],
+        order: ['com', 'med', 'admin'],
+        /* build 8 (22 Nov 2026): traced by Muhanad in the curves tracer (scripts/make-key-tracer.js circle):
+           Commercial = the stone base, Medical = the first glass floor of the drum, Administrative = the drum above */
+        parts: {
+          com: [[154, 730], [155, 727], [156, 724], [158, 722], [161, 719], [163, 716], [167, 713], [171, 710], [175, 707], [180, 704], [186, 701], [192, 698], [196, 696], [201, 694], [205, 692], [210, 691], [214, 689], [219, 688], [223, 687], [228, 685], [242, 682], [256, 679], [270, 675], [285, 672], [299, 670], [313, 667], [327, 665], [342, 662], [356, 660], [371, 658], [385, 657], [399, 655], [414, 654], [428, 653], [443, 651], [457, 651], [472, 650], [487, 649], [501, 649], [516, 649], [530, 649], [545, 649], [560, 649], [575, 650], [580, 649], [585, 649], [591, 649], [596, 649], [601, 649], [607, 649], [612, 649], [617, 649], [622, 650], [627, 650], [632, 650], [637, 650], [642, 650], [647, 650], [652, 651], [657, 651], [662, 651], [667, 651], [672, 652], [677, 652], [683, 652], [689, 653], [694, 653], [700, 654], [706, 654], [711, 655], [717, 655], [722, 656], [728, 656], [733, 657], [739, 657], [744, 658], [749, 659], [755, 659], [760, 660], [765, 661], [771, 661], [776, 662], [781, 663], [787, 664], [792, 665], [797, 665], [802, 666], [809, 667], [817, 668], [824, 670], [831, 671], [837, 672], [844, 674], [851, 675], [858, 677], [864, 679], [871, 680], [877, 682], [884, 684], [890, 686], [896, 688], [902, 691], [908, 693], [914, 695], [920, 698], [926, 700], [932, 703], [940, 709], [946, 714], [948, 719], [949, 724], [950, 729], [951, 734], [952, 739], [953, 744], [954, 749], [955, 754], [955, 758], [955, 763], [956, 768], [956, 788], [956, 812], [956, 834], [956, 860], [956, 883], [956, 1011], [922, 1011], [889, 1012], [855, 1013], [822, 1014], [788, 1014], [755, 1015], [722, 1015], [688, 1016], [655, 1016], [621, 1017], [588, 1017], [555, 1017], [521, 1017], [488, 1017], [454, 1018], [421, 1018], [388, 1018], [354, 1018], [321, 1018], [288, 1017], [254, 1017], [221, 1017], [188, 1017], [184, 1014], [180, 1012], [176, 1009], [172, 1006], [168, 1002], [165, 999], [161, 995], [158, 991], [154, 987]],
+          med: [[602, 575], [583, 575], [565, 575], [546, 575], [528, 576], [509, 577], [491, 578], [473, 579], [454, 581], [436, 584], [418, 586], [400, 589], [382, 592], [364, 596], [346, 600], [328, 605], [310, 609], [292, 614], [274, 620], [256, 625], [238, 632], [221, 638], [203, 645], [185, 652], [171, 662], [171, 710], [188, 704], [204, 698], [221, 692], [238, 687], [255, 682], [272, 678], [290, 673], [307, 670], [325, 666], [342, 663], [360, 660], [378, 657], [396, 655], [414, 653], [432, 651], [451, 649], [469, 648], [488, 647], [506, 647], [525, 647], [544, 647], [563, 647], [582, 648], [601, 649], [616, 648], [631, 649], [646, 649], [661, 649], [676, 651], [691, 651], [706, 652], [720, 653], [735, 655], [750, 657], [765, 659], [779, 660], [794, 663], [808, 666], [823, 668], [838, 672], [852, 675], [867, 679], [881, 683], [896, 688], [910, 693], [924, 699], [939, 704], [952, 715], [954, 668], [927, 655], [913, 649], [900, 644], [886, 638], [872, 633], [857, 628], [843, 623], [829, 618], [814, 614], [800, 610], [785, 606], [771, 602], [756, 599], [741, 595], [726, 592], [711, 589], [695, 587], [680, 584], [665, 582], [649, 580], [633, 578], [618, 577]],
+          admin: [[171, 662], [172, 464], [173, 465], [174, 465], [175, 463], [175, 459], [176, 454], [176, 443], [185, 445], [185, 424], [200, 426], [200, 406], [201, 403], [203, 402], [206, 402], [210, 403], [215, 406], [214, 380], [215, 373], [216, 367], [218, 361], [220, 355], [222, 349], [225, 343], [228, 338], [232, 332], [236, 327], [240, 321], [245, 316], [250, 311], [256, 306], [262, 301], [268, 297], [275, 292], [282, 288], [290, 283], [298, 279], [306, 275], [315, 271], [324, 267], [334, 264], [344, 260], [356, 256], [368, 252], [380, 249], [391, 245], [403, 242], [415, 239], [427, 236], [439, 234], [451, 232], [464, 230], [476, 228], [488, 226], [500, 225], [512, 224], [525, 223], [537, 223], [549, 222], [562, 222], [574, 222], [587, 222], [599, 223], [612, 224], [624, 225], [637, 226], [644, 227], [652, 228], [660, 229], [667, 230], [675, 231], [683, 233], [690, 234], [698, 236], [705, 238], [713, 240], [720, 242], [727, 244], [735, 247], [742, 249], [749, 252], [757, 255], [764, 258], [771, 261], [778, 264], [786, 267], [793, 271], [800, 274], [807, 278], [814, 282], [819, 284], [823, 287], [828, 289], [832, 292], [836, 295], [840, 297], [844, 300], [848, 303], [851, 307], [855, 310], [858, 313], [862, 317], [865, 320], [868, 324], [871, 327], [874, 331], [876, 335], [879, 339], [881, 343], [884, 347], [886, 352], [888, 356], [888, 389], [910, 383], [910, 408], [930, 403], [930, 426], [945, 424], [946, 445], [952, 445], [952, 464], [953, 465], [954, 466], [954, 469], [955, 473], [955, 478], [954, 484], [951, 661], [944, 659], [938, 657], [932, 656], [927, 654], [923, 653], [919, 651], [916, 650], [913, 649], [906, 646], [898, 643], [891, 640], [883, 637], [875, 634], [867, 632], [859, 629], [851, 626], [843, 623], [835, 621], [826, 618], [818, 616], [809, 613], [801, 611], [792, 608], [783, 606], [775, 604], [766, 602], [757, 599], [748, 597], [738, 595], [729, 593], [720, 591], [711, 589], [703, 588], [696, 587], [689, 585], [682, 584], [675, 583], [668, 582], [661, 581], [654, 580], [647, 579], [640, 579], [633, 578], [626, 577], [619, 577], [612, 576], [606, 576], [599, 575], [592, 575], [585, 575], [579, 575], [572, 575], [566, 575], [559, 575], [553, 575], [546, 575], [527, 576], [509, 577], [491, 579], [473, 580], [455, 582], [437, 584], [420, 587], [403, 589], [387, 592], [371, 595], [355, 598], [339, 602], [323, 606], [308, 610], [293, 614], [279, 618], [264, 623], [250, 628], [236, 633], [223, 638], [209, 644], [197, 649], [184, 656]],
+        },
+        partName: { com: 'Ground to 3rd floor', med: '4th floor', admin: '5th to 9th floor' }
+      },
+      lines: [
+        {
+          id: 'commercial', name: 'Commercial', kind: 'Shops · F&B',
+          parts: ['com'],
+          pic: 'img/line-circle-commercial.jpg',
+          operator: 'Managed by HPM',
+          facts: [
+            { k: 'Ground floor', v: 'From 14 m²' },
+            { k: 'First floor', v: 'From 13 m²' },
+            { k: '2nd and 3rd', v: 'From 21 m² · shared from 10 m²' }
+          ]
+        },
+        {
+          id: 'medical', name: 'Medical', kind: 'Clinics',
+          parts: ['med'],
+          pic: 'img/line-circle-medical.jpg',
+          facts: [
+            { k: 'Floor', v: '4th' },
+            { k: 'Spaces', v: 'From 14 m² · shared from 9 m²' }
+          ]
+        },
+        {
+          id: 'admin', name: 'Administrative', kind: 'Offices',
+          parts: ['admin'],
+          pic: 'img/line-circle-admin.jpg',
+          facts: [
+            { k: 'Floors', v: '5th to 9th' },
+            { k: 'Typical floor', v: 'From 25 m² · shared from 10 m²' }
+          ]
+        }
+      ]
+    }
+  ]
+};

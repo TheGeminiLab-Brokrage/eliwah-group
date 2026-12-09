@@ -1,0 +1,543 @@
+/* ------------------------------------------------------------------
+   BUILD 10 (Muhanad, 8 Dec 2026): "how the app looks to be exactly like Main Marks ... the size of the card,
+   the size of the text, everything ... 100% identical", in Eliwah's own CI ("everything inside the app, like
+   the font, should be like the CI we already have").
+
+   So: Main Marks' layout, sizes, spacing and corners, measured on its live pages at 390 px
+   (Main Marks App/css/styles.css: .top, .steps, .crumbs, .pick-intro, .mm-card, .l-card, .q-*), worn in
+   Eliwah's colours and type:
+     Main Marks black  #000      -> Eliwah's night navy #070B15 (the app's ground since build 5)
+     Main Marks orange #F7951E   -> Eliwah's lime #A8D957 (the one accent: chosen, the way in, the + action)
+     text on orange    #000      -> Eliwah navy #061D5A
+     a line's band (Moray's CIs) -> Eliwah's brand navy #061D5A
+     Manrope                     -> Montserrat (Eliwah's fact sheets)
+     Gilda Display (titles)      -> Cormorant Garamond (the face of the EG logo)
+   Loaded LAST, after css/eliwah.css: it overrides the build 2-9 layout of these pages and keeps the rest
+   (sign-in, the openings, the logo hand-overs, the lit picture).
+   ------------------------------------------------------------------ */
+:root {
+  --mm-ink: #070B15;
+  --mm-white: #ffffff;
+  --mm-muted: #8B94AE;          /* Eliwah's grey on navy (Main Marks #8B8989 on black) */
+  --mm-muted-2: #7F88A3;
+  --mm-accent: #A8D957;
+  --mm-on-accent: #061D5A;
+  --mm-band: #061D5A;
+  --mm-rule: rgba(255, 255, 255, .15);
+  --mm-rule-soft: rgba(255, 255, 255, .08);
+  --mm-card-surface: #0F1526;   /* Main Marks #161618: a lifted card on the ground */
+  --mm-card-line: #222A3F;      /* Main Marks #26262A */
+  --mm-font: 'Montserrat', system-ui, sans-serif;
+  --mm-head: 'Cormorant Garamond', Georgia, serif;
+  --gutter: 16px;
+  --hdr-pad: 16px;
+}
+html { font-size: 16px; }
+body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-height: 1.55; color: var(--mm-white); background: var(--mm-ink); }
+#app { padding: 0 var(--gutter) 112px; max-width: 1240px; margin: 0 auto; }
+
+/* ---- the header: a floating glass card (Main Marks .top, build 65) ---- */
+.hdr.top { position: relative; z-index: 20; padding: calc(env(safe-area-inset-top) + 14px) 0 0; margin: 0; }
+.hdr.top .hdr-card {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px;
+  padding: 14px var(--hdr-pad); border-radius: 16px; border: 1px solid var(--mm-rule);
+  background: color-mix(in srgb, var(--mm-ink) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.hdr.top .hdr-mark { display: flex; align-items: center; min-height: 34px; margin: 0; min-width: 0; justify-content: flex-start; }
+.hdr.top .hdr-mark .brand-logo { display: inline-block; height: 26px; }
+.hdr.top .hdr-mark .brand-logo svg { height: 26px; width: auto; display: block; }
+.hdr.top .hdr-who {
+  width: 34px; height: 34px; border-radius: 50%; padding: 0; display: grid; place-items: center;
+  font: 600 11.5px var(--mm-font); letter-spacing: .04em; color: var(--mm-white);
+  background: rgba(255, 255, 255, .1); border: 1px solid var(--mm-rule); box-shadow: none;
+}
+.hdr.top .hdr-who::before { content: ''; position: absolute; width: 44px; height: 44px; }
+.hdr.top .hdr-who:hover, .hdr.top .hdr-who[aria-expanded="true"] { border-color: var(--mm-accent); }
+.steps {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; list-style: none;
+  margin: 14px calc(-1 * var(--hdr-pad)) 0; padding: 12px var(--hdr-pad) 0; border-top: 1px solid var(--mm-rule-soft);
+  font: 400 11.5px/1.55 var(--mm-font); letter-spacing: .12em; text-transform: uppercase; color: var(--mm-muted-2);
+}
+.steps li { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; white-space: nowrap; }
+.steps li:last-child { flex: none; }
+.steps li:not(:last-child)::after { content: ''; flex: 1 1 auto; min-width: 18px; height: 1px; background: var(--mm-rule); }
+.steps .done { color: var(--mm-muted); }
+.steps .now { color: var(--mm-white); }
+.steps .now::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--mm-accent); margin-right: -4px; }
+.crumbs {
+  display: flex; align-items: center; gap: 20px; padding: 20px 0 20px 17px;
+  font: 300 11.5px/1.55 var(--mm-font); letter-spacing: .12em; text-transform: uppercase;
+}
+.crumbs .back { display: inline-flex; align-items: center; gap: 8px; color: var(--mm-accent); text-decoration: none; min-height: 44px; margin: -13px 0; }
+.crumbs .back:hover { color: var(--mm-white); }
+
+/* ---- the projects page (Main Marks .pick-intro and .mm-card.feature) ---- */
+.pj.picker { max-width: none; padding: 0; }
+.pick-intro { padding: 40px 0 26px; margin: 0; animation: none; }
+.pick-intro .eyebrow { margin: 0 0 10px; font: 500 11px/1.55 var(--mm-font); letter-spacing: .18em; text-transform: uppercase; color: var(--mm-accent); }
+.pick-title { margin: 0; font: 500 28px/1.15 var(--mm-head); letter-spacing: .01em; text-transform: uppercase; color: var(--mm-white); }
+.pick-title .slash { color: var(--mm-accent); padding: 0 .28em; }
+.pick-lede { margin: 20px 0 0; max-width: 48ch; font: 300 16px/1.55 var(--mm-font); color: var(--mm-muted); }
+.pj-tabs { margin: 0 0 18px; }
+.pj-tab { font-family: var(--mm-font); }
+.pj-track { margin: 0 calc(-1 * var(--gutter)); }
+.pj-panel { padding: 0 var(--gutter) 6px; }
+.pj-grid { gap: 22px; }
+.mm-card.feature {
+  display: grid; grid-template-columns: 1fr; overflow: hidden; border-radius: 14px; text-decoration: none; color: var(--mm-white);
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 18px 36px -20px rgba(0, 0, 0, .7);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; animation: none;
+}
+.mm-card.feature:hover, .mm-card.feature:focus-visible { transform: translateY(-4px); border-color: var(--mm-accent); box-shadow: 0 16px 40px -18px rgba(168, 217, 87, .45); outline: none; }
+.c-shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; }
+.c-shot > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.mm-card.feature:hover .c-shot > img { transform: scale(1.04); }
+.c-kind {
+  position: absolute; left: 12px; top: 12px; padding: 5px 11px; border-radius: 999px;
+  font: 500 11.5px/1.55 var(--mm-font); letter-spacing: .14em; text-transform: uppercase; color: var(--mm-white);
+  background: rgba(0, 0, 0, .78); border: 1px solid rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.c-side { display: flex; flex-direction: column; min-width: 0; }
+.c-band { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 26px; background: var(--mm-band); text-align: center; }
+.c-band .pj-lock { position: static; line-height: 0; }
+.c-band .pj-lock .project-logo, .c-band .pj-lock .project-logo svg { height: 34px; width: auto; display: block; }
+.c-tagline { font: 400 11.5px/1.55 var(--mm-font); letter-spacing: .22em; text-transform: uppercase; color: var(--mm-white); opacity: .72; }
+.c-meta { display: flex; flex-direction: column; gap: 11px; padding: 18px 26px 20px; }
+.c-place { display: flex; align-items: center; gap: 8px; font: 300 12px/1.55 var(--mm-font); letter-spacing: .04em; color: var(--mm-muted); }
+.c-dot { width: 6px; height: 6px; flex: none; background: var(--mm-accent); }
+.c-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 18px; margin: 1px 0 0; padding: 12px 0 0; border-top: 1px solid var(--mm-rule-soft); }
+.c-facts div { display: flex; flex-direction: column; gap: 2px; padding: 0; background: none; border-radius: 0; }
+.c-facts dt { font: 400 11.5px/1.55 var(--mm-font); letter-spacing: .1em; text-transform: uppercase; color: var(--mm-muted); }
+.c-facts dd { margin: 0; font: 400 14px/1.55 var(--mm-font); color: var(--mm-white); text-align: left; }
+.c-go {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0 0; padding: 14px 0 0;
+  border-top: 1px solid var(--mm-rule-soft); font: 500 13.5px/1.55 var(--mm-font); letter-spacing: .06em; color: var(--mm-accent);
+}
+.c-go svg { flex: none; transition: transform .18s ease; }
+.mm-card.feature:hover .c-go svg { transform: translateX(4px); }
+
+/* ---- the footer signature, always in the middle (Main Marks build 193) ---- */
+.mm-foot { display: flex; justify-content: center; margin: 56px 0 0; padding: 28px 0 8px; border-top: 1px solid var(--mm-rule-soft); }
+.mm-sig { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.mm-sig .foot-logo, .mm-sig .foot-logo svg { height: 22px; width: auto; display: block; }
+.mm-sig .foot-logo path[fill]:not([fill="none"]) { fill: #fff; }
+
+/* ---- the project page: the picture edge to edge, then the line cards (Main Marks .chooser) ---- */
+.pr { max-width: none; padding: 0; display: block; }
+.pr.chooser { margin-top: 8px; display: flex; flex-direction: column; }
+.pr.chooser > .stage {
+  margin: 0 calc(-1 * var(--gutter)); border-radius: 0; box-shadow: 0 -14px 0 #000 inset, 0 16px 18px -6px var(--mm-ink);
+  width: calc(100% + 2 * var(--gutter)); max-height: none; position: relative; top: auto;
+}
+.lines-wrap { display: flex; flex-direction: column; }
+.lines-panel { margin: 8px 0 0; padding: 0; }
+.panel-head { display: flex; align-items: baseline; gap: 16px; margin: 0 0 20px; flex-wrap: wrap; }
+.panel-head h2 { margin: 0; font: 300 24px/1.15 var(--mm-font); letter-spacing: -.03em; color: var(--mm-white); }
+.panel-head .pill { font: 300 11px/1.55 var(--mm-font); letter-spacing: .16em; text-transform: uppercase; color: var(--mm-muted); }
+.l-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; padding: 0; }
+.l-card {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; text-decoration: none; color: var(--mm-white);
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; animation: none;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.l-card:hover, .l-card:focus-visible { transform: translateY(-4px); border-color: var(--mm-accent); box-shadow: 0 16px 40px -18px rgba(168, 217, 87, .55); outline: none; }
+.l-card.is-on { box-shadow: none; border-color: rgba(255, 255, 255, .1); }
+.l-top { position: relative; overflow: hidden; background: #000; display: flex; flex-direction: column; }
+.l-shot { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; }
+.l-shot > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.l-card:hover .l-shot > img { transform: scale(1.04); }
+.l-band.lc-band { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 112px; padding: 0 14px; background: var(--mm-band); color: #fff; }
+.lc-logo, .lc-logo svg { height: 22px; width: auto; display: block; }
+.lc-sub { font: 500 11px/1.2 var(--mm-font); letter-spacing: .16em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+.l-meta { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 18px; flex: 1; }
+.l-kind { margin: 0 0 -6px; font: 500 11.5px/1.55 var(--mm-font); letter-spacing: .16em; text-transform: uppercase; color: var(--mm-muted); }
+.l-card .c-facts { border-top: 0; }
+.l-go {
+  margin-top: auto; padding-top: 13px; border-top: 1px solid var(--mm-card-line); display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font: 500 11.5px/1.55 var(--mm-font); letter-spacing: .1em; text-transform: uppercase; color: var(--mm-accent);
+}
+.l-go > span { white-space: nowrap; }
+.l-go .l-go-arrow { flex: 0 1 64px; min-width: 22px; height: 12px; transition: transform .18s ease; }
+.l-card:hover .l-go svg { transform: translateX(4px); }
+.l-dots { display: none; }
+
+@media (max-width: 760px) {
+  /* the picture edge to edge, as tall as Main Marks' aerial (59vw) */
+  .pr.chooser > .stage { height: 59vw; aspect-ratio: auto !important; }
+  .chooser .lines-panel .panel-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .chooser .l-cards {
+    position: relative; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 6px; scroll-padding: 0 var(--gutter);
+  }
+  .chooser .l-cards::-webkit-scrollbar { display: none; }
+  .chooser .l-card { flex: 0 0 72%; scroll-snap-align: center; height: calc(100svh - 59vw - 153px); min-height: 250px; }
+  .chooser .l-card, .chooser .l-card:hover {
+    transform: scale(calc(1 - var(--f, 0) * .08));
+    filter: saturate(calc(1 - var(--f, 0) * .85)) brightness(calc(1 - var(--f, 0) * .45));
+    transition: none; box-shadow: none;
+  }
+  .chooser .l-card .l-pic, .chooser .l-card .l-shot { opacity: 1; }
+  .chooser .l-top { flex: 1 1 auto; min-height: 96px; }
+  .chooser .l-shot { aspect-ratio: auto; flex: 1 1 auto; min-height: 40px; }
+  .chooser .l-shot > img { position: absolute; inset: 0; }
+  .chooser .l-band.lc-band { height: 70px; flex: 0 0 auto; gap: 5px; }
+  .chooser .lc-logo, .chooser .lc-logo svg { height: 19px; }
+  .chooser .l-meta { flex: 0 0 auto; padding: 9px 13px 10px; gap: 6px; }
+  .chooser .l-kind { font-size: 11.5px; margin-bottom: -3px; }
+  .chooser .l-go { padding-top: 8px; font-size: 11.5px; letter-spacing: .07em; }
+  .chooser .c-facts { padding-top: 7px; gap: 4px 12px; }
+  .chooser .c-facts dt { font-size: 11.5px; }
+  .chooser .c-facts dd { font-size: 12.5px; }
+  .l-dots { display: flex; justify-content: center; gap: 4px; padding: 0; }
+  .l-dot { position: static; width: 28px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .l-dot::before { content: ''; position: static; width: 8px; height: 8px; margin: 0; border-radius: 0; opacity: 1; border: 1px solid var(--mm-muted-2); background: none; box-sizing: border-box; transition: none; }
+  .l-dot.is-on::before { width: 8px; margin: 0; background: var(--mm-accent); border-color: var(--mm-accent); }
+  .is-chooser .mm-foot { margin-top: 6px; padding: 8px 64px 0; border-top: 0; }
+  .is-chooser .mm-sig .foot-logo, .is-chooser .mm-sig .foot-logo svg { height: 16px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) { .l-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) {
+  .pr.chooser { display: grid; grid-template-columns: 1.45fr 1fr; gap: 28px; align-items: start; }
+  .pr.chooser > .stage { margin: 0; width: auto; border-radius: 16px; position: sticky; top: 16px; }
+  .chooser .l-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+
+/* ---- a line's page (Main Marks .q, Qomor's layout) ---- */
+.q {
+  --q-glass: rgba(255, 255, 255, .06);
+  --q-glass-hi: rgba(255, 255, 255, .10);
+  --q-edge: rgba(255, 255, 255, .13);
+  --q-edge-hi: rgba(255, 255, 255, .24);
+  --q-dim: rgba(255, 255, 255, .72);
+  --q-faint: rgba(255, 255, 255, .52);
+  --q-accent-soft: color-mix(in srgb, var(--mm-accent) 70%, #fff);
+  padding-top: 4px; max-width: 760px;
+}
+.is-qflow .pr { max-width: none; }
+.q-title { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 6px 0 14px; }
+.q-mark { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.q-logo, .q-logo svg { height: 34px; width: auto; display: block; }
+.q-mark .l-heading { display: inline-flex; align-items: baseline; gap: 8px; font: 300 12px/1.55 var(--mm-font); letter-spacing: .24em; text-transform: uppercase; color: #fff; }
+.q-mark .l-slash { color: var(--mm-accent); font-weight: 200; }
+.q-sub { margin: 0; font: 300 11.5px/1.55 var(--mm-font); letter-spacing: .14em; text-transform: uppercase; color: var(--q-faint); }
+.q-op { margin: -4px 0 0; font: 400 12.5px/1.5 var(--mm-font); color: var(--mm-accent); }
+.q-sync { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0 16px; margin-bottom: 8px; border-bottom: 1px solid var(--mm-rule-soft); font: 300 13.5px/1.55 var(--mm-font); color: var(--q-dim); }
+.q-synctext b { color: #fff; font-weight: 600; }
+.q-dot { width: 9px; height: 9px; border-radius: 50%; background: #6b6b6b; flex: none; }
+.q-dot.is-live { background: #3DD68C; box-shadow: 0 0 10px rgba(61, 214, 140, .6); }
+.q-dot.is-bad { background: #E5484D; }
+.q-spacer { flex: 1 1 auto; }
+.q-counts { color: var(--q-faint); }
+.q-warn { margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: #E4F3C9; background: rgba(168, 217, 87, .10); border: 1px solid rgba(168, 217, 87, .4); }
+.q-step { padding: 22px 0 6px; scroll-margin-top: 12px; margin: 0; animation: none; }
+.q-step[hidden] { display: none; }
+.q-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 14px; font: 700 13px/1.15 var(--mm-font); letter-spacing: .18em; text-transform: uppercase; color: var(--q-dim); }
+.q-h i { display: grid; place-items: center; width: 28px; height: 28px; flex: none; font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: 0; color: #fff; border: 1px solid var(--q-edge-hi); border-radius: 8px; }
+.q-h small { font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--q-faint); }
+.q-h small:empty { display: none; }
+.q-empty { margin: 0 0 12px; font: 300 14px/1.55 var(--mm-font); color: var(--q-dim); }
+/* 1 · the picture: the project's lit render in Main Marks' hero frame */
+.q-hero { position: relative; overflow: hidden; background: #000; border: 1px solid var(--q-edge); border-radius: 16px; margin: 0 0 12px; }
+.q-hero > .stage { margin: 0; border-radius: 0; box-shadow: none; max-height: none; position: relative; top: auto; animation: none; }
+.q-grid { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.q-card {
+  font: inherit; color: #fff; text-align: start; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px;
+  background: var(--q-glass); border: 1px solid var(--q-edge); border-radius: 14px; transition: background .16s, border-color .16s, transform .16s;
+}
+.q-card:hover { background: var(--q-glass-hi); border-color: var(--q-edge-hi); transform: translateY(-2px); }
+.q-card.is-on { border-color: color-mix(in srgb, var(--mm-accent) 85%, transparent); background: color-mix(in srgb, var(--mm-accent) 13%, transparent); }
+.q-card.is-none:not(.is-on) { opacity: .42; }
+.q-card:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.q-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.q-id { min-width: 30px; height: 26px; padding: 0 6px; border-radius: 8px; display: grid; place-items: center; background: rgba(255, 255, 255, .1); font-weight: 700; font-size: 12px; }
+.q-card.is-on .q-id { background: var(--mm-accent); color: var(--mm-on-accent); }
+.q-pill { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; padding: 4px 7px; border-radius: 999px; white-space: nowrap; background: color-mix(in srgb, var(--mm-accent) 22%, transparent); color: var(--q-accent-soft); }
+.q-pill.none { background: rgba(255, 255, 255, .09); color: var(--q-dim); }
+.q-val { font-size: 16px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; }
+.q-lab { font-size: 11.5px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--q-faint); }
+/* 2 · the panel */
+.q-panel { background: var(--q-glass); border: 1px solid var(--q-edge); border-radius: 14px; overflow: hidden; }
+.q-phead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--q-edge); }
+.q-pcount { margin: 0; font-size: 13px; color: var(--q-dim); }
+.q-select { font: inherit; font-size: 16px; color: #fff; background: #10172A; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 9px 12px; min-height: 42px; }
+.q-select:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.q-sort { min-height: 36px; padding: 6px 10px; flex: 1 1 100%; }
+.q-plate-wrap { padding: 12px 12px 4px; }
+.q-plate.plan { position: relative; overflow: hidden; border-radius: 12px; background: #F4F5F6; }
+.q-plate-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 2px 0; font-size: 11.5px; font-weight: 600; }
+.q-key { display: inline-flex; align-items: center; gap: 7px; }
+.q-key::before { content: ''; width: 11px; height: 11px; border-radius: 2px; box-sizing: border-box; }
+.q-key.is-avail { color: var(--mm-accent); }
+.q-key.is-avail::before { background: color-mix(in srgb, var(--mm-accent) 22%, transparent); border: 1.5px solid var(--mm-accent); }
+.q-plate-src { margin: 8px 2px 6px; font-size: 11.5px; letter-spacing: .04em; color: var(--q-faint); }
+/* the units for sale on the drawing: lime (Eliwah's accent), as Main Marks draws Commercial's in its accent
+   (build 228); a chosen one keeps the accent and turns white-edged */
+.q-u { stroke-linejoin: round; vector-effect: non-scaling-stroke; cursor: pointer; outline: none; transition: fill .2s, stroke .2s; }
+.q-u.is-avail { fill: rgba(168, 217, 87, .28); stroke: #6E9A1F; stroke-width: 2; animation: q-breathe 2.6s ease-in-out infinite; }
+.q-u.is-avail:hover, .q-u.is-avail:focus-visible { fill: rgba(168, 217, 87, .5); }
+.has-pick .q-u.is-avail { animation: none; fill: rgba(168, 217, 87, .18); }
+.has-pick .q-u.is-on { fill: rgba(168, 217, 87, .72); stroke: #061D5A; stroke-width: 3; }
+.q-u-out.is-avail { stroke-dasharray: 6 4; fill: rgba(168, 217, 87, .14); }
+.is-photo .q-u.is-avail { stroke: #A8D957; fill: rgba(168, 217, 87, .42); }
+.is-photo.has-pick .q-u.is-on { stroke: #fff; }
+@keyframes q-breathe { 0%, 100% { fill-opacity: .55; } 50% { fill-opacity: 1; } }
+.q .plan-pin { background: var(--mm-on-accent); color: #fff; }
+.q-units { display: flex; flex-direction: column; gap: 5px; padding: 8px; max-height: 460px; overflow-y: auto; }
+.q-unit {
+  font: inherit; color: #fff; text-align: start; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
+  padding: 8px 12px; border-radius: 10px; background: transparent; border: 1px solid var(--q-edge);
+}
+.q-unit:hover { background: var(--q-glass-hi); }
+.q-unit.is-on { border-color: var(--mm-accent); background: color-mix(in srgb, var(--mm-accent) 16%, transparent); }
+.q-unit:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.q-ucode { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.q-umeta { grid-column: 1; font-size: 11.5px; line-height: 1.3; color: var(--q-faint); }
+.q-uprice { grid-column: 2; grid-row: 1 / 3; font-size: 14px; font-weight: 600; color: var(--q-dim); text-align: end; }
+/* 3 · the unit card */
+.q-unitcard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding: 18px 18px 20px; background: var(--q-glass); border: 1px solid var(--q-edge); border-radius: 16px; }
+.q-unitcard > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.q-v { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.q-note { margin: 12px 2px 0; font-size: 12.5px; color: var(--q-dim); }
+.q .mm-foot { margin-top: 40px; }
+
+/* the bottom bar, at Main Marks' sizes (.sp-bar) */
+.sbar { padding: 6px; border-radius: 24px; gap: 0; border: 1px solid rgba(255, 255, 255, .13);
+  background: rgba(16, 22, 38, .55) linear-gradient(rgba(255, 255, 255, .1), rgba(255, 255, 255, .035));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5); }
+.sb-btn { min-width: 0; width: 96px; padding: 6px 0; border-radius: 14px; gap: 3px; font: 600 10px/1.3 var(--mm-font); color: #fff; }
+.sb-btn svg { width: 22px; height: 22px; }
+.sb-plus { width: 52px; height: 52px; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.sb-plus svg { width: 20px; height: 20px; }
+
+/* ---- fixes after the first side-by-side look (8 Dec) ---- */
+/* the header card: Main Marks' height (the old card's 58 px floor made it 13 px taller) */
+.hdr.top .hdr-card { min-height: 0; max-width: none; margin: 0; gap: 0; }
+/* Eliwah's lockup is a monogram with two short lines of words beside it (1.75 : 1), not a long wordmark:
+   at Main Marks' 19 px its words could not be read, so it stands as tall as the initials row allows */
+.hdr.top .hdr-mark .brand-logo, .hdr.top .hdr-mark .brand-logo svg { height: 34px; }
+.mm-sig .foot-logo, .mm-sig .foot-logo svg { height: 34px; }
+.is-chooser .mm-sig .foot-logo, .is-chooser .mm-sig .foot-logo svg { height: 26px; }
+/* the bottom bar: Main Marks' .sp-bar, the width of the screen less 12 px each side, three equal tabs, the
+   one this page belongs to (Quick offer) tinted in the accent with a short bar over it; the + floats above
+   the bar's right end (.sp-fab) */
+.sbar-wrap { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: block; pointer-events: none; }
+.sbar-wrap .sbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; max-width: 456px; margin: 0 auto; }
+.sbar-wrap .sb-btn { width: auto; min-height: 50px; position: relative; color: rgba(255, 255, 255, .86); }
+.sbar-wrap .sb-btn:first-child { color: var(--mm-accent); background: rgba(168, 217, 87, .14); }
+.sbar-wrap .sb-btn:first-child::before { content: ''; position: absolute; top: -1px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: var(--mm-accent); }
+.sbar-wrap .sb-plus { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); pointer-events: auto; }
+@media (min-width: 600px) { .sbar-wrap .sb-plus { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); right: calc(50% - 228px - 64px); } }
+/* Montserrat is wider than Manrope: Main Marks' pill letter spacing pushed "NONE AVAILABLE" past a card at 390 px */
+.q-pill { letter-spacing: 0; padding: 4px 6px; }
+.q-row { min-width: 0; }
+
+/* ---- 9 Dec, his word: "the images has all been zoomed in, it does not look right" ----
+   The renders are square posters cut to 16:10; on a phone the project picture (59vw) and the line cards (filling the
+   screen) cut them AGAIN. Now nothing is cut twice: the project picture keeps its own shape (stage.view, set inline),
+   and a line card's picture keeps 16:10, the card as tall as its picture and words. */
+@media (max-width: 760px) {
+  .pr.chooser > .stage { height: auto; aspect-ratio: var(--stage-ar) !important; }
+  .chooser .l-card { height: auto; min-height: 0; }
+  .chooser .l-top { flex: none; min-height: 0; }
+  .chooser .l-shot { aspect-ratio: 16 / 10; flex: none; }
+}
+
+/* 9 Dec, his word on the 99 Mall ground floor: "the layouts are very zoomed in, fix that". A long plan was a 1000 px
+   strip swiped sideways on a phone (build 9). Now every plan is shown WHOLE, the width of the panel, as Main Marks
+   shows its plans: the agent sees the floor at once and taps the glowing unit. */
+@media (max-width: 760px) {
+  .q-plate.plan.is-wide { overflow: hidden; }
+  .q-plate.plan.is-wide .plan-in { width: auto; }
+}
+
+/* Coming soon (9 Dec, Key Mall until it is traced): Main Marks' rule for a card not yet open (build 182, h:rs):
+   the picture black and white and dimmed, no lift, no way in */
+.mm-card.feature.soon { cursor: default; }
+.mm-card.feature.soon:hover { transform: none; border-color: rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 18px 36px -20px rgba(0, 0, 0, .7); }
+.mm-card.feature.soon .c-shot > img { filter: grayscale(.85) brightness(.62); transform: none; }
+.mm-card.feature.soon .c-band { opacity: .7; }
+.c-go-soon { color: var(--mm-muted); letter-spacing: .14em; text-transform: uppercase; font-size: 11.5px; }
+
+/* 9 Dec, the payment plans on the unit card (Eliwah's PDF and voice notes): Main Marks' "Payment plan" label,
+   picker and schedule. Rows shaded, no hairlines; the down payment row in lime, the one accent. */
+.q-k { margin: 22px 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--q-dim); }
+.q-plansel { width: 100%; font-weight: 600; min-height: 50px; padding: 10px 14px; border-radius: 12px; }
+.q-sched { margin-top: 14px; border: 1px solid var(--q-edge); border-radius: 14px; overflow: hidden; }
+.q-sched table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums lining-nums; }
+.q-sched th { text-align: start; padding: 11px 12px; font-size: 11.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--q-faint); background: #0D1324; }
+.q-sched td { padding: 11px 12px; color: var(--q-dim); vertical-align: top; }
+.q-sched td:first-child { white-space: nowrap; color: #fff; }
+.q-sched td.num, .q-sched th:last-child { text-align: end; white-space: nowrap; }
+.q-sched td.num { color: #fff; font-weight: 600; }
+.q-sched tbody tr:nth-child(odd) td { background: rgba(255, 255, 255, .03); }
+.q-sched tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .075); }
+.q-sched tbody tr.is-dp td { background: color-mix(in srgb, var(--mm-accent) 14%, transparent); color: var(--q-accent-soft); font-weight: 700; }
+.q-detail > .q-sched + .q-note, .q-detail .q-note { margin-top: 10px; }
+
+/* build 11 (9 Dec): the plan in pounds, as Main Marks shows it: four tiles, then every payment in a table that
+   scrolls inside itself (a long list in a window), its head kept in view. Bulk payments in a softer lime. */
+.q-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.q-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px 16px; background: var(--q-glass); border: 1px solid var(--q-edge); border-radius: 14px; }
+.q-tile .q-v { font-size: 19px; font-variant-numeric: tabular-nums lining-nums; }
+.q-tsub { font-size: 11.5px; color: var(--q-faint); line-height: 1.35; }
+.q-sched.q-sched-scroll { overflow: auto; max-height: 344px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.q-sched-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.q-sched-scroll:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: -2px; }
+.q-sched tbody tr.is-bulk td { background: color-mix(in srgb, var(--mm-accent) 7%, transparent); color: #fff; }
+.q-sched-hint { margin: 8px 2px 0; font-size: 11.5px; letter-spacing: .04em; color: var(--q-faint); }
+.q-sched td:nth-child(2) { white-space: nowrap; }
+
+
+/* ---- build 12 (9 Dec 2026, his word "exactly like Main Marks"): the offer flow, Main Marks' own rules
+   (mainmarks-app css/styles.css, build 230: .q-ghost, .q-cta, "Who is this offer for?", the WhatsApp post sheet),
+   in Eliwah's CI: Main Marks' orange is Eliwah's lime, its #111 sheets Eliwah's navy. */
+.q-ghost {
+  font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer;
+  background: var(--q-glass); border: 1px solid var(--q-edge); border-radius: 10px; padding: 9px 15px;
+}
+.q-ghost:hover { background: var(--q-glass-hi); border-color: var(--q-edge-hi); }
+.q-ghost:disabled { opacity: .5; cursor: default; }
+.q-cta {
+  font: inherit; font-size: 15px; font-weight: 700; color: #000; cursor: pointer;
+  background: var(--mm-accent); border: 0; border-radius: 12px; padding: 13px 20px; min-height: 48px;
+}
+.q-cta:disabled { opacity: .5; cursor: default; }
+.q-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.q-note { font-size: 12.5px; color: var(--q-dim); }
+/* build 134: what the store counted for the offer PDF just sent, on its own line under the note */
+.q-counted { flex-basis: 100%; color: #fff; font-weight: 600; }
+/* build 84: who is this offer for, asked before every offer leaves the app */
+.q.q-who { position: fixed; inset: 0; z-index: 60; padding: 0; display: flex; align-items: flex-end; justify-content: center; }
+.q-who-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); opacity: 0; transition: opacity .25s ease; }
+.q-who-card { position: relative; width: 100%; max-width: 520px; padding: 22px 18px 26px; border-radius: 18px 18px 0 0;
+  background: #0D1324; border: 1px solid var(--q-edge); border-bottom: 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .5);
+  transform: translateY(100%); transition: transform .32s cubic-bezier(.32, .72, 0, 1); }
+.q-who.in .q-who-dim { opacity: 1; }
+.q-who.in .q-who-card { transform: none; }
+.q-who-card h3 { margin: 4px 0 14px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
+.q-who-opts { display: grid; gap: 10px; }
+.q-who-opt { display: block; width: 100%; text-align: start; font: inherit; color: #fff; cursor: pointer;
+  padding: 14px 16px; border-radius: 14px; background: var(--q-glass); border: 1px solid var(--q-edge); }
+.q-who-opt b { display: block; font-size: 15px; font-weight: 700; }
+.q-who-opt span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--q-dim); }
+.q-who-opt[aria-pressed="true"] { border-color: var(--mm-accent); box-shadow: inset 0 0 0 1px var(--mm-accent);
+  background: color-mix(in srgb, var(--mm-accent) 10%, transparent); }
+.q-who-opt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.q-who-co { display: grid; gap: 7px; margin-top: 14px; }
+.q-who-co[hidden] { display: none; }
+.q-who-in { width: 100%; font-size: 16px; }      /* 16px: an iPhone zooms the page into smaller fields */
+/* build 85: the company is typed, and the list drops down under it, narrowing as you type */
+.q-who-field { position: relative; }
+/* build 91: the list sits UNDER the field, in the card's flow (it floated above
+   it, where an iPhone keyboard and the card's top could hide it) */
+.q-who-list { position: static; margin: 6px 0 0; padding: 6px;
+  list-style: none; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; background: #1b1b1f;
+  border: 1px solid var(--q-edge-hi); }
+.q-who-list[hidden] { display: none; }
+.q-who-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px;
+  min-height: 46px; border-radius: 8px; font-size: 16px; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.q-who-item + .q-who-item { border-top: 1px solid rgba(255, 255, 255, .06); }
+.q-who-item b { font-weight: 700; color: var(--mm-accent); }
+.q-who-item:active { background: var(--q-glass-hi); }
+.q-who-none { padding: 12px; font-size: 13.5px; line-height: 1.45; color: var(--q-dim); }
+/* build 91: on a phone, while the company is typed, the card keeps only the
+   field and the list, above the keyboard (lineflow.js picking()) */
+.q-who-card { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.q-who-card.is-picking > .q-k, .q-who-card.is-picking > h3, .q-who-card.is-picking .q-who-opts,
+.q-who-card.is-picking .q-who-fmt, .q-who-card.is-picking .q-who-acts, .q-who-card.is-picking .q-who-note { display: none; }
+.q-who-card.is-picking .q-who-co { margin-top: 0; }
+.q-who-item:hover, .q-who-item.is-hi { background: var(--q-glass-hi); }
+.q-who-item em { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--mm-accent);
+  white-space: nowrap; }
+.q-who-note { font-size: 12px; line-height: 1.45; color: var(--q-faint); }
+.q-who-acts { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 18px; }
+/* build 90: send it as the PDF or a post (two tiles side by side) */
+.q-who-fmt { margin-top: 16px; }
+.q-who-fmt .q-k { margin: 0 0 8px; }
+.q-who-fmt-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.q-who-fmt-opts .q-who-opt { padding: 12px 13px; }
+.q-who-fmt-opts .q-who-opt b { font-size: 14.5px; }
+.q-who-fmt-opts .q-who-opt span { font-size: 12px; }
+/* build 90: the WhatsApp post sheet (js/post.js) */
+.q-post-card { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.q-post-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.q-post-head h3 { margin-bottom: 12px; }
+.q-post-x { flex: none; width: 36px; height: 36px; border-radius: 50%; font: inherit; font-size: 22px; line-height: 1;
+  color: #fff; background: var(--q-glass); border: 1px solid var(--q-edge); cursor: pointer; }
+.q-post-chips { display: flex; gap: 8px; margin-bottom: 12px; }
+.q-post-chip { height: 30px; padding: 0 14px; border-radius: 15px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--q-dim); background: var(--q-glass); border: 1px solid var(--q-edge); cursor: pointer; }
+.q-post-chip[aria-pressed="true"] { color: #fff; border-color: var(--mm-accent);
+  background: color-mix(in srgb, var(--mm-accent) 14%, transparent); }
+.q-post-shot { border-radius: 12px; overflow: hidden; background: #fff; min-height: 60px; }
+.q-post-shot img { display: block; width: 100%; height: auto; }
+.q-post-shot .q-who-note { margin: 0; padding: 18px 14px; background: #0D1324; }
+.q-post-check { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 14px; color: var(--q-dim); cursor: pointer; }
+.q-post-check input { width: 18px; height: 18px; accent-color: var(--mm-accent); }
+.q-post-agent { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.q-post-agent[hidden] { display: none; }
+.q-post-agent input { width: 100%; min-width: 0; font-size: 16px; }
+.q-post-text { display: block; width: 100%; margin-top: 14px; padding: 12px 13px; border-radius: 12px; resize: vertical;
+  font: inherit; font-size: 15px; line-height: 1.55; color: #fff; background: var(--q-glass); border: 1px solid var(--q-edge); }
+.q-post-text:focus { outline: none; border-color: var(--q-edge-hi); }
+.q-post-acts .q-ghost { min-height: 48px; }
+.q-post-note { margin: 10px 0 0; }
+.q-post-note:empty { display: none; }
+/* build 129: how many times this broadcast has been sent, under the buttons (js/post.js). White, not
+   green: green already means "best fit" in this app. */
+.q-post-sent { margin: 12px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: #fff; }
+.q-assume { margin: 18px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.55; color: var(--q-faint); }
+
+.q-cta { color: #070B15; background: var(--mm-accent); }
+.q-who-card { background: #0D1324; }
+.q-sched th { background: #0D1324; }
+.q-sched td.num, .q-sched th:nth-child(n+4) { text-align: end; }
+.q-sched tr.is-year td { color: #fff; font-weight: 600; }
+.q-sched tr.is-year td:first-child { color: var(--q-accent-soft); }
+.q-sched.q-sched-scroll { max-height: 500px; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.q-sched { overflow-x: auto; }
+.q-sched td { white-space: nowrap; }
+.q-figs .q-tiles { margin-top: 14px; }
+@media (min-width: 821px) { .q-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* build 12: "Select several units" under the plan (his word, 9 Dec): a small quiet button, what is chosen beside it */
+.q-multi-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 10px 2px 4px; }
+.q-ghost.q-multi { min-height: 44px; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.q-ghost.q-multi[aria-pressed="true"] { border-color: var(--mm-accent); color: var(--mm-accent); }
+.q-multi-said { font-size: 13px; color: var(--q-dim); }
+.q-who-lang .q-who-opt b[lang="ar"] { font-family: "IBM Plex Sans Arabic", var(--mm-font), sans-serif; }
+
+/* build 12 (9 Dec): the bar's three are links now (Main Marks'), the page you are on in lime, not always the first */
+.sbar-wrap .sb-btn { text-decoration: none; }
+.sbar-wrap .sb-btn:first-child { color: rgba(255, 255, 255, .86); background: none; }
+.sbar-wrap .sb-btn:first-child::before { content: none; }
+.sbar-wrap .sb-btn[aria-current="page"] { color: var(--mm-accent); background: rgba(168, 217, 87, .14); }
+.sbar-wrap .sb-btn[aria-current="page"]::before { content: ''; position: absolute; top: -1px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: var(--mm-accent); }
+
+/* the + : Record (Main Marks' sheet: the five kinds as chips, the fields, one button) */
+.rec-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.rec-chip { min-height: 40px; padding: 0 15px; border-radius: 20px; font: 600 13.5px var(--mm-font); color: rgba(255, 255, 255, .86); background: var(--q-glass); border: 1px solid var(--q-edge); cursor: pointer; }
+.rec-chip[aria-pressed="true"] { color: #070B15; background: var(--mm-accent); border-color: var(--mm-accent); }
+.rec-form { display: grid; gap: 12px; margin-top: 14px; }
+.rec-fld { display: grid; gap: 6px; min-width: 0; }
+.rec-fld .q-select { width: 100%; min-width: 0; font-size: 16px; }
+.rec-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.rec-save { width: 100%; margin-top: 16px; min-height: 50px; }
+.rec-soon { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; color: #fff; background: rgba(168, 217, 87, .12); border: 1px solid rgba(168, 217, 87, .4); }
+
+/* My activity and Profile (my.html): Main Marks' page, its figures to come once the database is linked */
+.is-my .steps { display: none; }
+.my-soon { margin-top: 18px; padding: 20px 18px; border-radius: 16px; background: var(--q-glass); border: 1px solid var(--q-edge); }
+.my-soon .q-pill { display: inline-block; margin-bottom: 12px; }
+.my-soon h2 { margin: 0 0 8px; font: 600 19px/1.3 var(--mm-font); color: #fff; }
+.my-soon p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--q-dim); }
+.my-list { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.my-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 12px; font-size: 14px; color: #fff; }
+.my-list li:nth-child(odd) { background: rgba(255, 255, 255, .04); }
+.my-list li:nth-child(even) { background: rgba(255, 255, 255, .08); }
+.my-list li span { color: var(--q-faint); font-size: 12.5px; white-space: nowrap; }
+.my-prof { margin-top: 18px; }
+.my-out { margin-top: 18px; }
