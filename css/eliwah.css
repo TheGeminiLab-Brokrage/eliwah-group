@@ -599,3 +599,11 @@ a:hover .go svg { transform: translateX(4px); }
 .stage-tag::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--lime); vertical-align: middle; }
 /* signing in: the app's dark navy, the words "Access granted" in lime */
 .xs-granted { color: var(--lime); }
+
+/* 10 Dec 2026: "Choose your own password" on the sign-in page (Main Marks css/styles.css build 122/146) */
+.newpw { display: grid; }
+.newpw[hidden] { display: none; }
+.newpw-h { margin: 0 0 4px; color: #fff; font: 600 17px/1.3 Montserrat, system-ui, sans-serif; }
+.newpw-rule { margin: 0 0 18px; }
+.newpw .field + .field { margin-top: 16px; }
+.newpw .signin-btn { margin-top: 22px; }

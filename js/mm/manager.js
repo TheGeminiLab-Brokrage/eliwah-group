@@ -2052,7 +2052,7 @@
             ['ink', t('Effective'), t('Brought at least one meeting in the dates shown.')]].map(function (d) { return '<div><i class="s-' + d[0] + '"></i><dt>' + d[1] + '</dt><dd>' + d[2] + '</dd></div>'; }).join('') + '</dl></section>' +
         '<section class="card"><h2>' + t('Settings') + '</h2><div class="facts"><div><span>' + t('Language') + '</span><b><span class="chips"><button class="chip" type="button" data-lang="en" lang="en" aria-pressed="' + !AR + '">English</button><button class="chip" type="button" data-lang="ar" lang="ar" aria-pressed="' + AR + '">العربية</button></span></b></div>' + fact([t('Opens on'), t('Last 30 days')]) + '</div>' +
           (B.recorded() ? '<button class="btn ghost" type="button" id="wipe">' + t(sayDemo(B) ? 'Clear what was recorded in this demo' : 'Clear what I recorded on this phone') + '</button>' : '') +
-          (B.demo ? '' : '<a class="btn ghost" href="login.html?change=1">' + t('Change password') + '</a>') +
+          (B.demo ? '' : '<a class="btn ghost" href="login.html?change=1&next=' + (MY ? 'my.html' : 'manager.html') + '">' + t('Change password') + '</a>') +
           '<button class="btn ghost" type="button" id="out">' + t('Sign out') + '</button></section>' +
         '<p class="note center">' + t(sayDemo(B) ? 'Eliwah Group · My activity · demo figures' : 'Eliwah Group · My activity') + '</p>';
     }
@@ -2356,7 +2356,7 @@
               ['ink', t('The ladder'), t('How far a company has ever got with your team: asked, brought a meeting, reserved, signed. A company stands on the highest step it has reached.')]].map(function (d) { return '<div><i class="s-' + d[0] + '"></i><dt>' + d[1] + '</dt><dd>' + d[2] + '</dd></div>'; }).join('') + '</dl></section>' +
           '<section class="card"><h2>' + t('Settings') + '</h2><div class="facts"><div><span>' + t('Language') + '</span><b><span class="chips"><button class="chip" type="button" data-lang="en" lang="en" aria-pressed="' + !AR + '">English</button><button class="chip" type="button" data-lang="ar" lang="ar" aria-pressed="' + AR + '">العربية</button></span></b></div>' + fact([t('Opens on'), t('Today')]) + '</div>' +
             (B.recorded() ? '<button class="btn ghost" type="button" id="wipe">' + t('Clear what was recorded in this demo') + '</button>' : '') +
-            (B.demo ? '' : '<a class="btn ghost" href="login.html?change=1">' + t('Change password') + '</a>') +
+            (B.demo ? '' : '<a class="btn ghost" href="login.html?change=1&next=' + (MY ? 'my.html' : 'manager.html') + '">' + t('Change password') + '</a>') +
             '<button class="btn ghost" type="button" id="out">' + t('Sign out') + '</button></section>' +
           '<p class="note center">' + t(B.demo ? 'Eliwah Group · manager view · demo figures' : 'Eliwah Group · Team Pulse') + '</p>';
       }

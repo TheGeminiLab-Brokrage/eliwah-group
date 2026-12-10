@@ -612,7 +612,7 @@
     return head(t('Account')) +
       '<section class="card"><div class="facts"><div><span>' + t('Name') + '</span><b>' + nm(session.name) + '</b></div><div><span>' + t('Email') + '</span><b><bdi>' + esc(session.email) + '</bdi></b></div>' +
       '<div><span>' + t('Language') + '</span><b><span class="chips"><button class="chip" type="button" data-lang="en" lang="en" aria-pressed="' + !AR + '">English</button><button class="chip" type="button" data-lang="ar" lang="ar" aria-pressed="' + AR + '">العربية</button></span></b></div></div>' +
-      (DEMO ? '' : '<a class="btn ghost" href="login.html?change=1">' + t('Change password') + '</a>') + '</section>' +
+      (DEMO ? '' : '<a class="btn ghost" href="login.html?change=1&next=admin.html">' + t('Change password') + '</a>') + '</section>' +
       /* build 214: the inventory download is on Home (Quick actions) and in Analysis › Reports */
       (BOOK ? '<section class="card"><h2>' + t('Practice data') + '</h2><p class="note">' + t('This demo keeps what you change on this phone only. Nothing is sent anywhere.') + '</p><button class="btn ghost" type="button" id="aPractice">' + t('Start the practice again') + '</button></section>' : '') +
       '<section class="card"><h2>' + t('How this page works') + '</h2>' +

@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
-<link rel="stylesheet" href="css/brand.css?v=15">
-<link rel="stylesheet" href="css/eliwah.css?v=15">
+<link rel="stylesheet" href="css/brand.css?v=16">
+<link rel="stylesheet" href="css/eliwah.css?v=16">
 </head>
 <body class="is-login">
 
@@ -57,6 +57,24 @@
       </button>
       <button class="forgot" id="forgot" type="button" data-in="6">Forgot password?</button>
       <p class="forgot-note" id="forgotnote" hidden></p>
+      <!-- 10 Dec 2026 (Main Marks build 122, his report: "change the password ... it reloads to choose a project"):
+           choosing your own password, shown in place of the sign-in fields: after the first sign-in with the password
+           the admin gave, and from Profile > Change password (login.html?change=1). The store only. -->
+      <div class="newpw" id="newpw" hidden>
+        <p class="newpw-h">Choose your own password</p>
+        <p class="forgot-note newpw-rule">At least 10 characters, with letters and numbers.</p>
+        <label class="field">
+          <span>New password</span>
+          <input id="pw1" type="password" autocomplete="new-password">
+        </label>
+        <label class="field">
+          <span>Type it again</span>
+          <input id="pw2" type="password" autocomplete="new-password">
+        </label>
+        <p class="gate-err" id="pwwhy" hidden></p>
+        <button class="signin-btn" id="pwgo" type="button"><span>Save password</span></button>
+        <button class="forgot" id="pwskip" type="button">Not now</button>
+      </div>
       <div class="demo-note" id="demonote" hidden>
         <p><strong>Demo accounts.</strong> <span id="demowho"></span> has not sent the sales team yet, so these stand in. Tap one to fill the form.</p>
       </div>
@@ -69,9 +87,9 @@
   </div>
 </main>
 
-<script src="js/config.js?v=15"></script>
-<script src="js/mm/auth.js?v=15"></script>
-<script src="js/core.js?v=15"></script>
-<script src="js/login.js?v=15"></script>
+<script src="js/config.js?v=16"></script>
+<script src="js/mm/auth.js?v=16"></script>
+<script src="js/core.js?v=16"></script>
+<script src="js/login.js?v=16"></script>
 </body>
 </html>

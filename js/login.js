@@ -22,7 +22,10 @@
     if (/^[a-z0-9\-]+\.html(\?[^#]*)?$/i.test(raw)) return raw;
     return 'projects.html';
   }
-  if (N.auth.current()) { location.replace(nextPage()); return; }
+  /* 10 Dec 2026: Profile > Change password opens this page with ?change=1 for a person already signed in; it used to
+     send him straight on to the projects (his report). Now that person is shown "Choose your own password". */
+  var CHANGE = new URLSearchParams(location.search).get('change') === '1' && !!(window.MM && MM.auth && MM.auth.real && MM.auth.real() && MM.auth.current());
+  if (N.auth.current() && !CHANGE) { location.replace(nextPage()); return; }
 
   /* The entrance. One class (seq), set when the opening hands over; every
      animation holds its own start state (fill-mode both), moves only opacity
@@ -97,8 +100,41 @@
     why.setAttribute('role', 'alert');
   }
 
+  /* ---- choosing your own password (Main Marks login.js, build 122; Eliwah 10 Dec 2026) ----
+     Offered once, straight after the first sign-in with the password the admin handed over, and whenever the person
+     asks for it from Profile (login.html?change=1). "Not now" is allowed: he keeps the one he has. The rule is the
+     store's own (MM.auth.passwordProblem), said before anything is sent. */
+  var box = document.getElementById('newpw');
+  function askNewPassword(then) {
+    var pw1 = document.getElementById('pw1'), pw2 = document.getElementById('pw2');
+    var pwWhy = document.getElementById('pwwhy'), pwGo = document.getElementById('pwgo');
+    Array.prototype.forEach.call(form.children, function (n) { if (n !== box) n.hidden = true; });
+    box.hidden = false;
+    go.disabled = false;
+    pw1.focus({ preventScroll: true });
+    function bad(msg) { pwWhy.textContent = msg; pwWhy.hidden = false; pwWhy.setAttribute('role', 'alert'); }
+    function save() {
+      pwWhy.hidden = true;
+      var s = MM.auth.current && MM.auth.current(), problem = MM.auth.passwordProblem(pw1.value, s && s.email);
+      if (problem) return bad(problem);
+      if (pw1.value !== pw2.value) return bad('The two passwords are not the same.');
+      pwGo.disabled = true;
+      MM.auth.changePassword(pw1.value).then(function (r) {
+        pwGo.disabled = false;
+        if (!r.ok) return bad(r.why);
+        then(true);
+      });
+    }
+    pwGo.addEventListener('click', save);
+    pw2.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+    document.getElementById('pwskip').addEventListener('click', function () { then(false); });
+  }
+  /* from Profile: saved or not, back to where he came from (next=), the projects otherwise */
+  if (CHANGE) askNewPassword(function () { location.replace(nextPage()); });
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (!box.hidden) return;
     why.hidden = true;
     /* a refusal is instant: animating a wrong password makes it feel like a slow line */
     /* the store answers a moment later (a promise); the demo at once */
@@ -108,6 +144,14 @@
     Promise.resolve(N.auth.signIn(who.value, code.value)).then(function (r) {
       busy = false; go.disabled = false;
       if (!r.ok) { fail(r.why); code.select(); return; }
+      /* the first sign-in with the admin's password: choose your own first (Main Marks build 122) */
+      if (r.session && r.session.mustChange) {
+        return askNewPassword(function () {
+          box.hidden = true;
+          Array.prototype.forEach.call(form.children, function (n) { if (n !== box && n.id !== 'why' && n.id !== 'forgotnote' && !n.classList.contains('demo-note')) n.hidden = false; });
+          accepted();
+        });
+      }
       accepted();
     }, function () { busy = false; go.disabled = false; fail('No connection. Signing in needs the internet.'); });
   });

@@ -100,7 +100,9 @@
        comma, each code closed by a right-to-left mark, so every code stands alone, the list reads right to left and
        can only break between two codes: "مكاتب A501، A506، A515". One unit: as before. */
     var many = u.multi && u.multi.length > 1;
-    W.codes = ar && many ? u.multi.join(RLM + '، ') + RLM : (ar ? iso(ctx.unitName) : ctx.unitName);
+    /* 10 Dec, second report (6 units still messed up on his iPhone): invisible marks are not kept by WhatsApp there. A real
+       Arabic letter between every two codes keeps each code apart on any phone: "مكاتب A501 و A506 و A515". */
+    W.codes = ar && many ? u.multi.join(' و ') : (ar ? iso(ctx.unitName) : ctx.unitName);
     W.useN = ar && many ? (USE_AR_MANY[ctx.use[0]] || W.use) : W.use;
     W.count = ar && many ? u.multi.length + ' ' + W.useN : W.use;
     return W;
@@ -168,17 +170,37 @@
       var s = sched(ctx, pl);
       figures.textContent = '';
       current = { pl: pl, s: s };
-      var tiles = el('div', 'q-tiles');
-      function tile(k, v) { var d = el('div', 'q-tile'); d.appendChild(el('span', 'q-lab', k)); d.appendChild(el('span', 'q-v', v)); tiles.appendChild(d); }
+      /* 10 Dec 2026, his word ("a lot of tabs ... selecting the most important 6 to be shown ... the other tabs could be
+         shown if the user selects a button"): AT MOST SIX boxes, what a broker asks first: the price (after the discount),
+         the down payment, the bulk payments together, every 3 months (with how many), rent income or maintenance, and
+         the total. "All figures" opens the rest: each bulk payment and when, the number of instalments, the first and
+         the last instalment. */
+      var tiles = el('div', 'q-tiles'), moreT = el('div', 'q-tiles q-tiles-more');
+      function tile(k, v, into) { var d = el('div', 'q-tile'); d.appendChild(el('span', 'q-lab', k)); d.appendChild(el('span', 'q-v', v)); (into || tiles).appendChild(d); }
+      var bulkRows = s.rows.filter(function (r) { return r.kind === 'bulk'; }), qRows = s.rows.filter(function (r) { return r.kind === 'quarter'; });
+      var monY = function (d) { return MON[d.getMonth()] + ' ' + d.getFullYear(); };
       if (s.off) tile('Price after ' + pl.rest.off + '% off', money(s.total));
       tile('Down payment', money(s.down));
-      s.rows.filter(function (r) { return r.kind === 'bulk'; }).forEach(function (r) { tile('Then, ' + after(r.month), money(r.amount)); });
-      tile('Quarterly', money(s.each));
-      tile('Instalments', String(s.quarters));
+      if (bulkRows.length) tile(bulkRows.length === 1 ? 'Then, ' + after(bulkRows[0].month) : 'Bulk payments, ' + bulkRows.length, money(bulkRows.reduce(function (a, r) { return a + r.amount; }, 0)));
+      tile('Every 3 months × ' + s.quarters, money(s.each));
       if (s.rent) tile('Rent income a year', money(s.rent.each));
-      if (s.maint) tile('Maintenance ' + s.maint.pct + '%, ' + MON[s.maint.date.getMonth()] + ' ' + s.maint.date.getFullYear(), money(s.maint.amount));   /* one payment, a year before delivery */
+      if (s.maint) tile('Maintenance ' + s.maint.pct + '%, ' + monY(s.maint.date), money(s.maint.amount));   /* one payment, a year before delivery */
       tile('Total payable', money(s.payable));
+      /* the rest, behind "All figures" */
+      if (bulkRows.length > 1) bulkRows.forEach(function (r) { tile('Bulk payment, ' + after(r.month), money(r.amount), moreT); });
+      tile('Instalments', String(s.quarters), moreT);
+      if (qRows.length) { tile('First instalment', monY(qRows[0].date), moreT); tile('Last instalment', monY(qRows[qRows.length - 1].date), moreT); }
+      if (!s.off) tile('Price', money(s.total), moreT);
+      moreT.hidden = !figures._open;
+      var moreB = el('button', 'q-ghost q-more', figures._open ? 'Fewer figures' : 'All figures');
+      moreB.type = 'button'; moreB.setAttribute('aria-expanded', String(!!figures._open));
+      moreB.addEventListener('click', function () {
+        figures._open = !figures._open; moreT.hidden = !figures._open;
+        moreB.textContent = figures._open ? 'Fewer figures' : 'All figures'; moreB.setAttribute('aria-expanded', String(figures._open));
+      });
       figures.appendChild(tiles);
+      figures.appendChild(moreB);
+      figures.appendChild(moreT);
       figures.appendChild(table(s));
     }
     ps.addEventListener('change', draw);
@@ -247,14 +269,20 @@
     if (later.length) {
       box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Payment schedule');
       var lastY = Math.ceil(later[later.length - 1].month / 12);
-      wrap.appendChild(el('p', 'q-sched-hint', 'Year ' + (FIRST_YEARS + 1) + ' to Year ' + lastY + ' · ' + later.length + ' more payments · scroll the table'));
+      wrap.appendChild(el('p', 'q-sched-hint', 'Every payment to Year ' + lastY + ' · scroll the table'));
       requestAnimationFrame(function () { fitSched(box); });
     }
     return wrap;
   }
+  /* 10 Dec 2026: the 15% plan pays nothing in its first 3 years but the bulks, so a window cut at year 3 held four rows
+     and looked tiny. The window now shows at least ten rows, or the first 3 years if they are more. */
+  var MIN_ROWS = 10;
   function fitSched(box) {
-    var first = [].filter.call(box.querySelectorAll('tbody tr'), function (tr) { return Number(tr.dataset.m) > FIRST_YEARS * 12; })[0];
-    if (!first || !box.offsetHeight) return;
+    var trs = [].slice.call(box.querySelectorAll('tbody tr'));
+    var at = trs.findIndex(function (tr) { return Number(tr.dataset.m) > FIRST_YEARS * 12; });
+    if (at < 0 || !box.offsetHeight) return;
+    if (at < MIN_ROWS) { if (trs.length <= MIN_ROWS) { box.style.maxHeight = ''; return; } at = MIN_ROWS; }
+    var first = trs[at];
     box.style.maxHeight = Math.round(first.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop) + 'px';
   }
 
@@ -633,7 +661,9 @@
         all = all.concat(pts);
       });
       /* ONE label: units side by side had their labels on top of each other (build 12, first walk) */
-      if (all.length) [0].forEach(function () {
+      /* 10 Dec 2026, his word: with several units the label ran off the picture ("we can just have it highlighted without
+         writing the names"): several units are only lit; their codes are written large under the plan. One unit: its label. */
+      if (all.length && !(u.multi && u.multi.length > 1)) [0].forEach(function () {
         var minY = Math.min.apply(null, all.map(function (q) { return q[1]; }));
         var cc = [(Math.min.apply(null, all.map(function (q) { return q[0]; })) + Math.max.apply(null, all.map(function (q) { return q[0]; }))) / 2, minY + 40];
         var name = ctx.unitName;
@@ -652,7 +682,7 @@
       x.fillStyle = LIME;
       var codeTxt = ctx.unitName, cs = 104;
       x.font = '600 ' + cs + 'px "Montserrat", Arial, sans-serif';
-      while (x.measureText(codeTxt).width > IW && cs > 40) { cs -= 4; x.font = '600 ' + cs + 'px "Montserrat", Arial, sans-serif'; }
+      while (x.measureText(codeTxt).width > IW && cs > 28) { cs -= 4;   /* 10 Dec: down to 28 px, so ten and more units still fit the picture */ x.font = '600 ' + cs + 'px "Montserrat", Arial, sans-serif'; }
       if ('direction' in x) x.direction = 'ltr';
       x.textAlign = AR ? 'right' : 'left'; x.fillText(codeTxt, AR ? W - PAD + 4 : PAD - 4, y + 128);
       x.fillStyle = '#FFFFFF'; x.font = '500 40px ' + F;

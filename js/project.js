@@ -432,16 +432,37 @@
     var use = useOf(l);
     var s = el('div', 'q');
     s.setAttribute('data-line', l.id);
-    /* a live book: read the list once, then draw this page again with what it says */
+    /* a live book: read the list once, then draw this page again with what it says.
+       10 Dec 2026, his report ("when I zoom in and wait a while, the page reloaded to its beginning"): the list can
+       take up to ~30 s (99 Mall), and its answer REBUILT the page under the agent: the zoom, the plan's place and the
+       page's scroll were lost. Now: if the list says what the page already shows (each unit's status, area and the
+       price shown), only the "Updated" line changes and nothing moves. If something did change, the page is drawn
+       again and keeps the floor, the unit or the units chosen together, the zoom, the plan's place and the scroll. */
     if (book && (book.live || Object.keys(book.plans || {}).some(function (k) { return book.plans[k].liveList; })) && book.fresh === undefined) {
       book.fresh = null;
+      var shown = function () {
+        return Object.keys(book.plans).map(function (k) {
+          var pl = book.plans[k];
+          return pl.units.map(function (u) { return [u.code, u.status, u.m2, u.outM2, priceOf(pl, u).v].join(':'); }).join('|');
+        }).join('#');
+      };
+      var before = shown();
       readLive(book).then(function () {
         if (!s.parentNode) return;
-        /* what the agent already chose stays chosen, if it is still on the list */
-        var was = s._cur ? { f: s._cur.f, u: s._cur.u && s._cur.u.code } : {};
         var again = linePage(l);
+        if (shown() === before) {
+          /* the same list: only the "Updated" line (and a warning, if the read failed) */
+          var oldSync = s.querySelector('.q-sync'), newSync = again.querySelector('.q-sync');
+          if (oldSync && newSync) oldSync.parentNode.replaceChild(newSync, oldSync);
+          var oldW = s.querySelector('.q-warn'), newW = again.querySelector('.q-warn');
+          if (oldW) oldW.remove();
+          if (newW && newSync) newSync.parentNode.insertBefore(newW, newSync.nextSibling);
+          return;
+        }
+        /* what the agent already chose stays chosen, if it is still on the list, and the page stays where it was */
+        var was = s._state ? s._state() : {};
         s.parentNode.replaceChild(again, s);
-        if (was.f && again._pick) again._pick(was.f, was.u);
+        if (was.f && again._restore) { again._restore(was); window.scrollTo(0, was.y); }
         else if (lineReady) lineReady();
       });
     }
@@ -579,6 +600,7 @@
       draw.scrollTop = c.y * host.offsetHeight - draw.clientHeight / 2;
       zRead.textContent = Math.round(ZL[zi] * 100) + '%';
       zOut.disabled = zi === 0; zIn.disabled = zi >= zTop();
+      if (s._keep) s._keep();
       if (zPl) said.textContent = (zi > 0 ? 'Swipe to move around the plan. ' : '') + 'Drawing: ' + who + ', ' + zPl.name.replace(/^([A-Z][a-z])/, function (x) { return x.toLowerCase(); }) + ' plan.';
     }
     zOut.addEventListener('click', function () { zoom(zi - 1); });
@@ -628,6 +650,7 @@
       if (swipeable()) draw.scrollLeft = (draw.scrollWidth - draw.clientWidth) / 2;
       said.textContent = (swipeable() ? 'Swipe the plan sideways. ' : '') + 'Drawing: ' + who + ', ' + pl.name.replace(/^([A-Z][a-z])/, function (x) { return x.toLowerCase(); }) + ' plan.';
       if (scroll) go(s2.node);
+      keep();
     }
 
     var shapes = {};
@@ -733,6 +756,7 @@
       unitCard(pl, u);
       s3.node.hidden = false;
       if (scroll) go(s3.node);
+      keep();
     }
 
     /* several units as ONE: the codes in plan order, the areas and the prices added up; a unit with no price makes
@@ -764,6 +788,7 @@
       unitCard(pl, u);
       s3.node.hidden = false;
       if (scroll) go(s3.node);
+      keep();
     }
 
     /* 3 · the unit's details, the plan and the offer: Main Marks' own (build 12, his word "exactly like Main
@@ -796,6 +821,40 @@
     /* one plan only: it is already chosen */
     if (ids.length === 1) setTimeout(function () { pickFloor(ids[0], false); }, 0);
     lineReady = function () { if (cur.f) light('f:' + book.plans[cur.f].part); else light(l.id); };
+    /* what the agent has on screen, and putting it back on a page drawn again (the live list, above) */
+    s._state = function () {
+      return { f: cur.f, u: cur.u && !cur.u.multi ? cur.u.code : null, multi: multi, sel: sel.map(function (x) { return x.code; }),
+        zi: zi, sl: draw.scrollLeft, st: draw.scrollTop, y: window.scrollY };
+    };
+    /* 10 Dec 2026, his report ("when I zoom in and wait a while, the page reloaded to its beginning"): a phone reloads
+       a page, or restarts the Home Screen app, when the agent comes back from WhatsApp after a while or when memory runs
+       short; nothing in a page can stop it. So the page KEEPS ITS PLACE: the floor, the unit or units, the zoom, the
+       plan's place and the scroll are saved (this phone only) on every change and when the agent leaves the app, and
+       put back when the page is opened again within 15 minutes (js/projects.js reopens it after a restart). */
+    var KEEP = 'eli.place', keepT = 0;
+    function keep() {
+      clearTimeout(keepT);
+      keepT = setTimeout(function () {
+        if (!s.parentNode || !cur.f) return;
+        try { localStorage.setItem(KEEP, JSON.stringify({ url: 'project.html?p=' + encodeURIComponent(p.id) + '&line=' + encodeURIComponent(l.id), at: Date.now(), state: s._state() })); } catch (e) { /* private mode: nothing kept */ }
+      }, 250);
+    }
+    s._keep = keep;
+    s._restore = function (w) {
+      if (!w.f || !book.plans[w.f]) return;
+      pickFloor(w.f, false);
+      var units = book.plans[w.f].units;
+      if (w.multi) {
+        multi = true; multiBtn.setAttribute('aria-pressed', 'true'); multiBtn.textContent = 'Done: one unit at a time';
+        sel = units.filter(function (x) { return w.sel.indexOf(x.code) >= 0 && sellable(x); });
+        paintSel(false);
+      } else if (w.u) {
+        var u = units.filter(function (x) { return x.code === w.u; })[0];
+        if (u && sellable(u)) pickUnit(u, false);
+      }
+      if (w.zi) { zoom(w.zi); draw.scrollLeft = w.sl; draw.scrollTop = w.st; }
+      lineReady();
+    };
     s.appendChild(N.footer());
     return s;
   }
@@ -846,7 +905,10 @@
     var held = document.querySelector('.vlogo');
     void veil.offsetWidth;
     document.documentElement.classList.remove('v-arrive');
-    N.steady({ images: [st.img], cap: 600 }, function () {
+    /* 10 Dec 2026: on a phone's first visit the picture was not here after 600 ms and the veil lifted on an empty
+       frame. The veil now waits for the picture up to 2.5 s (the project's logo is on screen meanwhile); a picture
+       already kept by the phone goes at once, as before. */
+    N.steady({ images: [st.img], cap: 2500 }, function () {
       requestAnimationFrame(function () {
         if (held) held.classList.add('is-out');
         veil.classList.add('is-out');
@@ -857,6 +919,39 @@
   } else {
     setTimeout(wake, 250);
   }
+
+  /* the place kept by the floor page (linePage s._keep): saved on every scroll and when the agent leaves the app */
+  window.addEventListener('scroll', function () { var q = document.querySelector('.q'); if (q && q._keep) q._keep(); }, { passive: true });
+  document.addEventListener('visibilitychange', function () { var q = document.querySelector('.q'); if (document.hidden && q && q._keep) q._keep(); });
+  /* opened again within 15 minutes (a reload, or the app restarted and sent back here): put the agent back */
+  if (line) (function () {
+    var k = null; try { k = JSON.parse(localStorage.getItem('eli.place') || 'null'); } catch (e) {}
+    var here = 'project.html?p=' + encodeURIComponent(p.id) + '&line=' + encodeURIComponent(line.id);
+    if (!k || k.url !== here || Date.now() - k.at > 15 * 60000 || !k.state || !k.state.f) return;
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    var again = (nav && (nav.type === 'reload' || nav.type === 'back_forward')) || /[?&]resume=1/.test(location.search);
+    if (!again) return;
+    try { history.scrollRestoration = 'manual'; } catch (e) {}   /* the page puts the scroll back itself, below */
+    setTimeout(function () { var q = document.querySelector('.q'); if (q && q._restore) q._restore(k.state); }, 120);
+    /* the page grows as the unit's card and its table are drawn: the scroll is put back as it does */
+    [200, 600, 1200].forEach(function (ms) { setTimeout(function () { window.scrollTo(0, k.state.y); }, ms); });
+  }());
+
+  /* 10 Dec 2026: iPhone Safari can leave a picture inside the drawing blank when it finishes loading after the drawing
+     was painted. Once the picture is here, every picture of the drawing is set again, so it is painted. */
+  (function () {
+    var probe = new Image();
+    probe.onload = function () {
+      [].forEach.call(document.querySelectorAll('svg image'), function (i) {
+        var h = i.getAttribute('href');
+        if (h !== st.img) return;
+        i.removeAttribute('href');
+        requestAnimationFrame(function () { i.setAttribute('href', h); });
+      });
+    };
+    probe.src = st.img;
+    if (probe.complete) probe.onload = null;   /* already kept by the phone: painted with the page, nothing to do (no flicker) */
+  }());
 
   var row = document.querySelector('.l-cards');
   if (row) {

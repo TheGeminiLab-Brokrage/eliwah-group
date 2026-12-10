@@ -16,6 +16,14 @@
   'use strict';
   var N = window.APP, el = N.el;
   if (!N.guard()) return;
+  /* 10 Dec 2026: the app restarted by the phone (opened fresh, not from inside the app) within 15 minutes of working on
+     a floor: back to that floor page, which puts the agent back where he was (js/project.js) */
+  (function () {
+    var k = null; try { k = JSON.parse(localStorage.getItem('eli.place') || 'null'); } catch (e) {}
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    var fresh = !document.referrer && (!nav || nav.type === 'navigate' || nav.type === 'reload');
+    if (k && k.url && fresh && Date.now() - k.at < 15 * 60000 && /^project\.html\?p=[\w%-]+&line=[\w%-]+$/.test(k.url)) location.replace(k.url + '&resume=1');
+  }());
 
   document.title = CONFIG.brand.name + ' — Projects';
   var app = document.getElementById('app');
@@ -194,7 +202,10 @@
 
     var pic = el('div', 'c-shot');
     var im = new Image();
+    /* 10 Dec 2026: on a phone's first visit a picture arrives in strips; it now shows only once whole, faded in */
+    im.onload = function () { im.classList.add('is-in'); };
     im.src = p.card; im.alt = p.name + ', ' + p.place;
+    if (im.complete && im.naturalWidth) im.classList.add('is-in');
     pic.appendChild(im);
     pic.appendChild(el('span', 'c-kind', p.kind));
     a.appendChild(pic);
@@ -241,7 +252,10 @@
     var d = el('div', 'pj-card mm-card feature soon');
     var pic = el('div', 'c-shot');
     var im = new Image();
+    /* 10 Dec 2026: on a phone's first visit a picture arrives in strips; it now shows only once whole, faded in */
+    im.onload = function () { im.classList.add('is-in'); };
     im.src = p.card; im.alt = p.name + ', ' + p.place;
+    if (im.complete && im.naturalWidth) im.classList.add('is-in');
     pic.appendChild(im);
     pic.appendChild(el('span', 'c-kind', 'Coming soon'));
     d.appendChild(pic);
@@ -308,6 +322,10 @@
     try { sessionStorage.setItem('app.enter', JSON.stringify(enter)); } catch (e) {
       try { sessionStorage.setItem('app.enter', JSON.stringify({ id: p.id, ground: p.ci.ground })); } catch (e2) { /* arrives plain */ }
     }
+    /* 10 Dec 2026, his report ("when I try to enter 9MC the first time, the 9MC image does not show"): the project's
+       picture (99 Mall's is 300 KB) is asked for NOW, during the hand-over, so it is on its way, or already here, when
+       the project page opens */
+    if (p.stage && p.stage.img) { var pre = new Image(); pre.src = p.stage.img; }
     setTimeout(function () { location.assign(href); }, N.reduced ? 320 : 820);
   }
 
