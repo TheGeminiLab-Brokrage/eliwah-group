@@ -568,3 +568,7 @@ body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-heig
 .c-shot > img { opacity: 0; transition: opacity .45s ease, transform .5s ease; }
 .c-shot > img.is-in { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .c-shot > img { transition: none; } }
+/* 10 Dec 2026: a marketing account's bar has two tabs (Quick offer, Profile) and no + */
+.sbar-wrap .sbar.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 320px; }
+/* the account menu: Change password above Sign out */
+.hdr-menu .hm-chg { display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 8px 0 6px; }

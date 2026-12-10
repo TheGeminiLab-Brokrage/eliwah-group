@@ -544,6 +544,8 @@
       /* build 123: the admin has one page. Anywhere else he is taken to it; and it is nobody else's. */
       var page = location.pathname.split('/').pop() || 'projects.html';
       if (s.role === 'admin' && page !== 'admin.html') { location.replace('admin.html'); return null; }
+      /* ELIWAH 10 Dec 2026: a marketing account has no activity, team or admin pages: the projects */
+      if (s.role === 'marketing' && /^(my|manager|admin)\.html$/.test(page)) { location.replace('projects.html'); return null; }
       if (s.real) { verify(); quiet(noteOpened); }
       return s;
     }

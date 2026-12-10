@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 16,
+  build: 17,
 
   brand: {
     name: 'Eliwah Group',
@@ -52,7 +52,10 @@ var CONFIG = {
     sales_manager: { label: 'Sales manager', canOffer: true,  canSeeTeam: true,  canSeeAll: false },
     director:      { label: 'Director',      canOffer: true,  canSeeTeam: true,  canSeeAll: true },
     cco:           { label: 'CCO',           canOffer: false, canSeeTeam: true,  canSeeAll: true },
-    admin:         { label: 'Admin',         canOffer: false, canSeeTeam: false, canSeeAll: true }
+    admin:         { label: 'Admin',         canOffer: false, canSeeTeam: false, canSeeAll: true },
+    /* 10 Dec 2026 (his word: "she is from the marketing team not sales", his pick "offers and posts only"): offers and
+       WhatsApp posts for marketing; no activity, no record, nothing counted, no team (db/08_marketing_role.sql) */
+    marketing:     { label: 'Marketing',     canOffer: true,  canSeeTeam: false, canSeeAll: false }
   },
 
   /* STORE:START */

@@ -328,8 +328,11 @@
      opens, 'ok' when the offer went, 'no' when the agent closed the sheet. A special request names its company
      (or sends a new name to the admin for approval); a general broadcast names none. Several units offered as one
      are one send. Nothing happens without the store or without a signed-in person. */
+  /* 10 Dec 2026: a marketing account (offers and posts only, his pick) */
+  function marketing() { var A = root.MM && MM.auth, s = A && A.current && A.current(); return !!(s && s.role === 'marketing'); }
   function sent(c, who, channel) {
     var A = root.MM && MM.auth;
+    if (marketing()) return function () {};   /* marketing material is not sales activity: nothing is logged */
     if (!A || !A.offerLeaving || !(A.real && A.real()) || !root.ELI.storeCode) return function () {};
     var ctx = c.ctx, u = ctx.u, p = ctx.p, list = u.multi ? u.units : [u], P = (root.PRICES || {})[p.id] || {};
     var product = (root.ELI.PRODUCT || {})[ctx.l.id] || ctx.l.name;
@@ -388,6 +391,9 @@
     opt('broker', 'Special request', 'A broker asked for it. Counted for their company.');
     opt('broadcast', 'General broadcast', 'Groups, channels, status. No single company.');
     card.appendChild(opts);
+    /* marketing: no special request, no broadcast count; straight to PDF or post, language */
+    var MKT = marketing();
+    if (MKT) { opts.hidden = true; h.textContent = 'Offer PDF or WhatsApp post'; card.firstChild.textContent = 'Marketing'; }
     /* the company: typed. His word (9 Dec): no companies yet; the list fills this once Eliwah sends it */
     var co = el('div', 'q-who-co'); co.hidden = true;
     var lab = el('label', 'q-k', 'Which company asked?'); lab.setAttribute('for', 'qWhoIn');
@@ -541,7 +547,7 @@
     });
     setLang(last && last.lang === 'ar' ? 'ar' : 'en');
     if (last && last.format) setFormat(last.format, true);
-    if (last) choose(last.audience); else check();
+    if (MKT) choose('marketing'); else if (last && last.audience !== 'marketing') choose(last.audience); else check();
     document.body.appendChild(box);
     void box.offsetWidth;
     box.classList.add('in');
@@ -710,7 +716,7 @@
     var dim = el('div', 'q-who-dim');
     var card = el('div', 'q-who-card q-post-card');
     var head = el('div', 'q-post-head'), hl = el('div');
-    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
+    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : who.audience === 'marketing' ? 'Marketing' : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
     var h = el('h3', null, ctx.use[0] + ' ' + ctx.unitName); h.id = 'qPostH';
     hl.appendChild(h); head.appendChild(hl);
     var xb = el('button', 'q-post-x', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close');

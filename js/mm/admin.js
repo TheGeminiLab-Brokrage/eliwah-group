@@ -47,12 +47,12 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var nm = function (s) { return '<bdi>' + esc(s) + '</bdi>'; };
 
-  var ENDING = { sales: 'sales', sales_manager: 'manager', director: 'director', cco: 'cco', admin: 'admin' };
+  var ENDING = { sales: 'sales', sales_manager: 'manager', director: 'director', cco: 'cco', admin: 'admin', marketing: 'marketing' };   /* ELIWAH: + marketing */
   /* build 198: every role on the real store too. Its tables, sign-up rule (mm_make_person) and team rule
      (mm_admin_set_team, mm_my_teams) have taken directors and the CCO since build 141. */
-  var ROLES = ['sales', 'sales_manager', 'director', 'cco', 'admin'];
+  var ROLES = ['sales', 'sales_manager', 'director', 'cco', 'admin', 'marketing'];
   /* the roles that are in no team: a director leads teams, the CCO and the admin see all */
-  var NO_TEAM = { admin: 1, director: 1, cco: 1 };
+  var NO_TEAM = { admin: 1, director: 1, cco: 1, marketing: 1 };
   function roleName(r) { return t(((CONFIG.roles || {})[r] || {}).label || r); }
 
   /* what the store says when it refuses, in words */
@@ -335,10 +335,12 @@
         : '<p class="note adm-dir-none">' + t('No team under this director yet. Open a team and choose its director.') + '</p>';
       html += '</section>';
     }
-    var loose = people.filter(function (p) { return p.active && !LEAD[p.role] && p.role !== 'admin' && (!p.team_id || !team(p.team_id)) && !teams.some(function (x) { return x.manager_id === p.id; }); }).sort(byName);
+    var loose = people.filter(function (p) { return p.active && !LEAD[p.role] && p.role !== 'admin' && p.role !== 'marketing' && (!p.team_id || !team(p.team_id)) && !teams.some(function (x) { return x.manager_id === p.id; }); }).sort(byName);
     if (loose.length) html += '<section class="card"><h2>' + t('Not in a team') + '</h2><div class="rows">' + loose.map(function (p) { return personRow(p); }).join('') + '</div></section>';
     var admins = people.filter(function (p) { return p.role === 'admin' && p.active; }).sort(byName);
     if (admins.length) html += '<section class="card"><h2>' + t('Admins') + '</h2><div class="rows">' + admins.map(function (p) { return personRow(p); }).join('') + '</div></section>';
+    var mkt = people.filter(function (p) { return p.role === 'marketing' && p.active; }).sort(byName);   /* ELIWAH */
+    if (mkt.length) html += '<section class="card"><h2>' + t('Marketing') + '</h2><div class="rows">' + mkt.map(function (p) { return personRow(p); }).join('') + '</div></section>';
     return html + '<button class="btn ghost" type="button" id="addTeam">' + t('Add a team') + '</button>';
   }
   /* the team, in a pane of glass over the blurred page */
@@ -408,10 +410,12 @@
         html += '<section class="adm-dir"><div class="adm-dir-hd flat"><span class="adm-k">' + (dirs.length ? t('No director yet') : t('Teams')) + '</span></div><div class="adm-dir-teams">' + freeCards + '</div></section>';
       }
       /* sales agents and managers in no team */
-      var loose = people.filter(function (p) { return !LEAD[p.role] && p.role !== 'admin' && (!p.team_id || !team(p.team_id)) && !teams.some(function (x) { return x.manager_id === p.id; }) && showsUp(p); }).sort(byName);
+      var loose = people.filter(function (p) { return !LEAD[p.role] && p.role !== 'admin' && p.role !== 'marketing' && (!p.team_id || !team(p.team_id)) && !teams.some(function (x) { return x.manager_id === p.id; }) && showsUp(p); }).sort(byName);
       if (loose.length) { any = true; html += '<section class="card"><h2>' + t('Not in a team') + '</h2><div class="rows">' + loose.map(function (p) { return personRow(p); }).join('') + '</div></section>'; }
       var admins = people.filter(function (p) { return p.role === 'admin' && p.active && showsUp(p); }).sort(byName);
       if (admins.length) { any = true; html += '<section class="card"><h2>' + t('Admins') + '</h2><div class="rows">' + admins.map(function (p) { return personRow(p); }).join('') + '</div></section>'; }
+      var mkt = people.filter(function (p) { return p.role === 'marketing' && p.active && showsUp(p); }).sort(byName);   /* ELIWAH */
+      if (mkt.length) { any = true; html += '<section class="card"><h2>' + t('Marketing') + '</h2><div class="rows">' + mkt.map(function (p) { return personRow(p); }).join('') + '</div></section>'; }
     }
     if (!any) return top + '<p class="note center">' + (filter === 'new' && !find ? t('Everyone has opened the app.') : t('Nobody matches.')) + '</p>';
     return top + '<div class="win tall adm-found" tabindex="0">' + html + '</div>';
@@ -843,7 +847,7 @@
 
   /* build 214: four steps. The role first (what they will see), then the name, the team, and the account to check. */
   /* the keys, for the Arabic check: t('Sees their own activity only.') t('Sees their own team only.') t('Sees the teams they lead.') t('Sees every team.') t('Sees everything and can change every account.') */
-  var ROLE_WHAT = { sales: 'Sees their own activity only.', sales_manager: 'Sees their own team only.', director: 'Sees the teams they lead.', cco: 'Sees every team.', admin: 'Sees everything and can change every account.' };
+  var ROLE_WHAT = { sales: 'Sees their own activity only.', sales_manager: 'Sees their own team only.', director: 'Sees the teams they lead.', cco: 'Sees every team.', admin: 'Sees everything and can change every account.', marketing: 'Makes offers and posts. Records nothing and sees no one’s activity.' };
   function openAddPerson() {
     var role = null, teamId = null, touched = false;
     if (!teams.length) return openTeam(null, t('Make the first team, then add its people.'));

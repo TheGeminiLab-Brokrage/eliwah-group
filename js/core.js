@@ -170,6 +170,12 @@
       N.frameBg(navy);
       N.leave('login.html');
     });
+    /* 10 Dec 2026: on the store, the account menu also changes the password (Main Marks' login.html?change=1), back here after */
+    if (me.real) {
+      var chg = N.el('a', 'hm-out hm-chg', 'Change password');
+      chg.href = 'login.html?change=1&next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search);
+      menu.appendChild(chg);   /* above Sign out, which follows */
+    }
     menu.appendChild(out);
     who.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
     menu.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -216,14 +222,17 @@
     var here = /my\.html$/.test(location.pathname) ? (location.hash === '#profile' ? 'me' : 'pulse') : 'offer';
     /* build 13: a manager's second tab is Team Pulse (manager.html), as in Main Marks; a sales agent's My activity */
     var me0 = N.auth.current() || {}, LEAD = /^(sales_manager|director|cco)$/.test(me0.role || '');
+    /* 10 Dec 2026: a marketing account makes offers and posts only: Quick offer and Profile (its account menu), no + */
+    var MKT = me0.role === 'marketing';
     var PULSE = LEAD ? 'manager.html' : 'my.html';
-    [['offer', 'Quick offer', 'projects.html'], ['pulse', LEAD ? 'Team Pulse' : 'My activity', PULSE], ['me', 'Profile', PULSE + '#profile']].forEach(function (b) {
+    (MKT ? [['offer', 'Quick offer', 'projects.html'], ['me', 'Profile', '#account']] : [['offer', 'Quick offer', 'projects.html'], ['pulse', LEAD ? 'Team Pulse' : 'My activity', PULSE], ['me', 'Profile', PULSE + '#profile']]).forEach(function (b) {
       var k = N.el('a', 'sb-btn');
       k.href = b[2];
       if (b[0] === here) k.setAttribute('aria-current', 'page');
       k.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON[b[0]] + '"/></svg>';
       k.appendChild(N.el('span', null, b[1]));
       /* on my.html a tab is the same page: the hash changes, and the page shows that part */
+      if (MKT && b[0] === 'me') k.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: N.reduced ? 'auto' : 'smooth' }); setTimeout(function () { var w = document.querySelector('.hdr-who'); if (w) w.click(); }, N.reduced ? 0 : 350); });
       if (here !== 'offer' && b[0] !== 'offer') k.addEventListener('click', function (e) { e.preventDefault(); history.replaceState(null, '', b[2]); window.dispatchEvent(new Event('hashchange')); });
       bar.appendChild(k);
     });
@@ -236,7 +245,8 @@
     plus.addEventListener('click', function () { if (window.MM && MM.auth && MM.auth.real && MM.auth.real()) location.href = LEAD ? 'manager.html' : 'my.html#record'; else N.record(); });   /* a manager records from Team Pulse's own + */
     var wrap = N.el('div', 'sbar-wrap');
     wrap.appendChild(bar);
-    wrap.appendChild(plus);
+    if (!MKT) wrap.appendChild(plus);
+    else bar.classList.add('two');
     return wrap;
   };
 
