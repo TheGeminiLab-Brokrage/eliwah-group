@@ -543,7 +543,47 @@
     panel.appendChild(phead);
     var wrapP = el('div', 'q-plate-wrap');
     var draw = el('div', 'q-plate plan');
+    /* 9 Dec 2026, his word: "add a + and - buttons above the layout of the floor to allow the user to zoom in and zoom
+       out ... for easier unit selection". Main Marks' zoom (mainmarks-app js/zoom.js): the drawing grows inside the
+       plan's own window, which then scrolls both ways, so a tap on a unit and the unit's pin keep working at every
+       zoom. The window keeps the height it had at 100%: the page does not jump. Zoom stops where the drawing stops
+       being sharp (about 1.4x its own pixels). The readout returns to the whole floor; a new floor opens whole. */
+    var ZL = [1, 1.5, 2, 3], zi = 0, zPl = null;
+    var zbar = el('div', 'q-zoom');
+    zbar.setAttribute('role', 'group'); zbar.setAttribute('aria-label', 'Zoom the plan');
+    function zbtn(name, path) {
+      var b = el('button', 'q-zbtn'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name);
+      b.insertAdjacentHTML('beforeend', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="' + path + '"/></svg>');
+      return b;
+    }
+    var zOut = zbtn('Zoom out', 'M5 12h14'), zRead = el('button', 'q-zread', '100%'), zIn = zbtn('Zoom in', 'M12 5v14M5 12h14');
+    zRead.type = 'button'; zRead.title = 'Show the whole floor'; zRead.setAttribute('aria-label', 'Zoom level, press to show the whole floor'); zRead.setAttribute('aria-live', 'polite');
+    zbar.appendChild(zOut); zbar.appendChild(zRead); zbar.appendChild(zIn);
+    wrapP.appendChild(zbar);
     wrapP.appendChild(draw);
+    function zTop() {
+      var cap = zPl && draw.clientWidth ? Math.max(2, zPl.w / draw.clientWidth * 1.4) : ZL[ZL.length - 1];
+      var m = 0; ZL.forEach(function (L, i) { if (L <= cap + 1e-6) m = i; }); return m;
+    }
+    function zoom(i, c) {
+      var host = draw.querySelector('.plan-in');
+      if (!host) return;
+      if (zi === 0 && i > 0) draw.style.height = draw.offsetHeight + 'px';      /* the window keeps its 100% height */
+      var w = host.offsetWidth || 1, h = host.offsetHeight || 1;
+      c = c || { x: (draw.scrollLeft + draw.clientWidth / 2) / w, y: (draw.scrollTop + draw.clientHeight / 2) / h };
+      zi = Math.max(0, Math.min(zTop(), i));
+      draw.classList.toggle('is-zoomed', zi > 0);
+      host.style.width = zi > 0 ? (ZL[zi] * 100) + '%' : '';
+      if (zi === 0) draw.style.height = '';
+      draw.scrollLeft = c.x * host.offsetWidth - draw.clientWidth / 2;          /* the same point stays in the middle */
+      draw.scrollTop = c.y * host.offsetHeight - draw.clientHeight / 2;
+      zRead.textContent = Math.round(ZL[zi] * 100) + '%';
+      zOut.disabled = zi === 0; zIn.disabled = zi >= zTop();
+      if (zPl) said.textContent = (zi > 0 ? 'Swipe to move around the plan. ' : '') + 'Drawing: ' + who + ', ' + zPl.name.replace(/^([A-Z][a-z])/, function (x) { return x.toLowerCase(); }) + ' plan.';
+    }
+    zOut.addEventListener('click', function () { zoom(zi - 1); });
+    zIn.addEventListener('click', function () { zoom(zi + 1); });
+    zRead.addEventListener('click', function () { zoom(0, { x: 0.5, y: 0.5 }); });
     var key = el('p', 'q-plate-key');
     key.appendChild(el('span', 'q-key is-avail', 'Available'));
     wrapP.appendChild(key);
@@ -581,6 +621,7 @@
       s2.hint.textContent = n ? '— ' + n + ' available on this floor' : '— none available on this floor';
       pcount.textContent = p.name + ' · ' + pl.name;
       drawPlan(pl);
+      zPl = pl; zi = 0; zoom(0, { x: 0.5, y: 0.5 });   /* a new floor opens whole */
       listUnits(pl);
       s2.node.hidden = false; s3.node.hidden = true;
       /* a strip opens on its middle (measured once it is on the page) */
@@ -682,10 +723,11 @@
         pin.style.top = (cy / u.poly.length / pl.h * 100) + '%';
         pin.textContent = unitName(pl, u);
         pin.hidden = false;
-        /* on a strip, bring the chosen unit to the middle */
-        if (swipeable()) {
+        /* on a strip, or zoomed in, bring the chosen unit to the middle of the window */
+        if (swipeable() || zi > 0) {
           var to = (cx / u.poly.length / pl.w) * draw.scrollWidth - draw.clientWidth / 2;
-          if (draw.scrollTo) draw.scrollTo({ left: to, behavior: N.reduced ? 'auto' : 'smooth' }); else draw.scrollLeft = to;
+          var toY = (cy / u.poly.length / pl.h) * draw.scrollHeight - draw.clientHeight / 2;
+          if (draw.scrollTo) draw.scrollTo({ left: to, top: zi > 0 ? toY : 0, behavior: N.reduced ? 'auto' : 'smooth' }); else { draw.scrollLeft = to; if (zi > 0) draw.scrollTop = toY; }
         }
       } else pin.hidden = true;
       unitCard(pl, u);

@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 13,
+  build: 14,
 
   brand: {
     name: 'Eliwah Group',
@@ -136,6 +136,8 @@ var CONFIG = {
       lights: false,
       location: 'img/loc-capital.jpg',
       plans: 'capital99',
+      /* his word, 9 Dec 2026 (the old offer app's rule, 5 Nov): maintenance 10% of the list price, one year before delivery (3.5 years) */
+      maintenance: { pct: 10, month: 30 },
       name: '99 Mall · 9MC',
       logo: 'img/n99-logo.svg',
       place: 'New Capital',
@@ -211,6 +213,8 @@ var CONFIG = {
         lines: { commercial: ['تجاري', 'East Hub Mall'], clinics: ['عيادات', 'مركز EMC الطبي'] } },
       lights: false,
       plans: 'cairo',
+      /* his word, 9 Dec 2026 (the old offer app's rule, 5 Nov): maintenance 10% of the list price, one year before delivery (3 years) */
+      maintenance: { pct: 10, month: 24 },
       name: 'East Hub · EMC',
       logo: 'img/east-logo.svg',
       place: 'New Cairo',

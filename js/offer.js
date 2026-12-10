@@ -81,7 +81,7 @@
       kind: ar ? (A.kind || p.kind) : p.kind,
       facts: ar && A.facts ? A.facts.map(function (f) { return { k: f[0], v: f[1] }; }) : (p.facts || []),
       floor: ar ? floorAr(ctx.pl.name) : ctx.pl.name,
-      sqm: function (v) { return m2(v) + (ar ? ' م²' : ' m²'); },
+      sqm: function (v) { return m2(v) + (ar ? ' متر مربع' : ' m²'); },   /* 10 Dec: a ² beside Arabic jumps sides on a phone; written out, as the PDF and the picture do */
       egp: function (v) { return ar ? money(v) + ' جنيه' : 'EGP ' + money(v); },
       mon: function (d) { return (ar ? MON_AR : MON)[d.getMonth()] + ' ' + d.getFullYear(); },
       day: function (d) { return d.getDate() + ' ' + (ar ? MON_AR : MON)[d.getMonth()] + ' ' + d.getFullYear(); },
@@ -96,7 +96,7 @@
   }
 
   /* the schedule of one plan for one unit, from js/payplan.js; null with no price (no offer without a price) */
-  function sched(ctx, plan) { return ctx.price > 0 ? PAYPLAN.schedule(plan, ctx.price, new Date()) : null; }
+  function sched(ctx, plan) { return ctx.price > 0 ? PAYPLAN.schedule(plan, ctx.price, new Date(), ctx.p.maintenance) : null; }
 
   /* ================================================================ 4 · unit details (Main Marks selectUnit) */
   /* ctx: { p, l, pl (the floor), u, use:[one, many], who, price, priceLive, priceAsOf, statusAsOf, unitName } */
@@ -165,7 +165,8 @@
       tile('Quarterly', money(s.each));
       tile('Instalments', String(s.quarters));
       if (s.rent) tile('Rent income a year', money(s.rent.each));
-      tile('Total payable', money(s.total));
+      if (s.maint) tile('Maintenance ' + s.maint.pct + '%, ' + MON[s.maint.date.getMonth()] + ' ' + s.maint.date.getFullYear(), money(s.maint.amount));   /* one payment, a year before delivery */
+      tile('Total payable', money(s.payable));
       figures.appendChild(tiles);
       figures.appendChild(table(s));
     }
@@ -220,6 +221,17 @@
       tr.dataset.m = r.month;
       body.appendChild(tr);
     });
+    if (s.maint) {
+      var mt = el('tr', 'is-year is-maint');
+      mt.appendChild(el('td', null, ''));
+      mt.appendChild(el('td', null, 'Maintenance'));
+      mt.appendChild(el('td', null, s.maint.date.getDate() + ' ' + MON[s.maint.date.getMonth()] + ' ' + s.maint.date.getFullYear()));
+      mt.appendChild(el('td', 'num', money(s.maint.amount)));
+      mt.appendChild(el('td', 'num', s.maint.pct + '%'));
+      mt.appendChild(el('td', 'num', 'of price'));
+      mt.dataset.m = 9999;
+      body.appendChild(mt);
+    }
     tb.appendChild(body); box.appendChild(tb); wrap.appendChild(box);
     if (later.length) {
       box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Payment schedule');
@@ -240,7 +252,7 @@
     var ctx = c.ctx, s = c.s, pl = c.pl, T = words(lang, ctx), L = [];
     var bulks = s.rows.filter(function (r) { return r.kind === 'bulk'; });
     if (T.ar) {
-      L.push('*' + iso(ctx.p.name) + ' · ' + T.line + ' · ' + T.use + ' ' + iso(ctx.unitName) + '*');
+      L.push('*' + T.use + ' ' + iso(ctx.unitName) + ' · ' + T.line + ' · ' + iso(ctx.p.name) + '*');   /* 10 Dec: an Arabic word first, so WhatsApp sets the message right to left */
       L.push(T.floor + ' · ' + T.area);
       L.push('السعر: ' + T.egp(ctx.price));
       L.push('الخطة: ' + T.plan(pl));
@@ -249,6 +261,7 @@
       bulks.forEach(function (r) { L.push('ثم ' + T.after(r.month) + ': ' + T.egp(r.amount)); });
       L.push('القسط كل 3 أشهر: ' + T.egp(s.each) + ' × ' + s.quarters + (pl.rest.firstMonth > 3 ? '، يبدأ ' + T.mon(s.firstQuarter) : ''));
       if (s.rent) L.push('عائد إيجاري: ' + T.egp(s.rent.each) + ' سنوياً لأول ' + s.rent.years + ' سنوات');
+      if (s.maint) L.push('الصيانة ' + iso(s.maint.pct + '%') + ' من سعر القائمة: ' + T.egp(s.maint.amount) + '، تُسدد ' + T.mon(s.maint.date) + ' (قبل التسليم بسنة)');
       L.push('');
       L.push('متاح حتى ' + T.day(new Date()) + (agentName() ? ' · ' + agentName() : '') + ' · Eliwah Group');
       return L.map(function (l) { return l ? RLM + l : l; }).join('\n');
@@ -262,6 +275,7 @@
     bulks.forEach(function (r) { L.push('Then, ' + after(r.month) + ': ' + T.egp(r.amount)); });
     L.push('Quarterly instalment: ' + T.egp(s.each) + ' × ' + s.quarters + (pl.rest.firstMonth > 3 ? ', from ' + T.mon(s.firstQuarter) : ''));
     if (s.rent) L.push('Rent income: ' + T.egp(s.rent.each) + ' a year for the first ' + s.rent.years + ' years');
+    if (s.maint) L.push('Maintenance ' + s.maint.pct + '% of the list price: ' + T.egp(s.maint.amount) + ', due ' + T.mon(s.maint.date) + ' (one year before delivery)');
     L.push('');
     L.push('Available as of ' + T.day(new Date()) + (agentName() ? ' · ' + agentName() : '') + ' · ' + (CONFIG.brand.name || 'Eliwah Group'));
     return L.join('\n');
@@ -500,8 +514,12 @@
     var ctx = c.ctx, s = c.s, pl = c.pl, T = words(lang, ctx), L = [];
     var inc = (CONFIG.incentives || {})[ctx.p.plans];
     var bulks = s.rows.filter(function (r) { return r.kind === 'bulk'; });
-    L.push(T.ar ? iso(ctx.unitName) : ctx.unitName);
-    L.push(T.ar ? iso(ctx.p.name) + ' · ' + T.line : (ctx.p.name + ' · ' + ctx.l.name).toUpperCase());
+    /* 10 Dec 2026, his screenshot ("the text in arabic looks messed up when it is sent ... make sure it is written RTL"):
+       WhatsApp lays a whole message out by its FIRST VISIBLE LETTER (the invisible right-to-left mark was not enough on
+       his iPhone). The post opened with the unit code, A606, so the whole Arabic text ran left to right. Every Arabic
+       line now starts with an Arabic word; English names and codes stay held in place inside (iso). */
+    L.push(T.ar ? T.use + ' ' + iso(ctx.unitName) : ctx.unitName);
+    L.push(T.ar ? T.line + ' · ' + iso(ctx.p.name) : (ctx.p.name + ' · ' + ctx.l.name).toUpperCase());
     L.push('');
     L.push(SQ + T.use + ' · ' + T.area);
     L.push(SQ + T.floor + ' · ' + T.place);
@@ -515,6 +533,7 @@
       L.push(SQ + 'قسط كل 3 أشهر ' + money(s.each) + ' جنيه' + (pl.rest.firstMonth > 3 ? '، يبدأ ' + T.mon(s.firstQuarter) : ''));
       L.push(SQ + 'أي نحو ' + money(Math.ceil(s.each / 3)) + ' جنيه شهرياً');
       if (s.rent) L.push(SQ + 'عائد إيجاري ' + money(s.rent.each) + ' جنيه سنوياً لأول ' + s.rent.years + ' سنوات');
+      if (s.maint) L.push(SQ + 'الصيانة ' + iso(s.maint.pct + '%') + ' ' + money(s.maint.amount) + ' جنيه، ' + T.mon(s.maint.date) + ' (قبل التسليم بسنة)');
     } else {
       if (s.off) { L.push(SQ + 'Price before discount ~' + money(ctx.price) + '~'); L.push(SQ + '*Price after discount EGP ' + money(s.total) + '*'); }
       else L.push(SQ + '*Price EGP ' + money(ctx.price) + '*');
@@ -523,13 +542,14 @@
       L.push(SQ + 'Every 3 months EGP ' + money(s.each) + (pl.rest.firstMonth > 3 ? ', from ' + T.mon(s.firstQuarter) : ''));
       L.push(SQ + 'About EGP ' + money(Math.ceil(s.each / 3)) + ' a month');
       if (s.rent) L.push(SQ + 'Rent income EGP ' + money(s.rent.each) + ' a year, for the first ' + s.rent.years + ' years');
+      if (s.maint) L.push(SQ + 'Maintenance ' + s.maint.pct + '% EGP ' + money(s.maint.amount) + ', ' + T.mon(s.maint.date) + ' (one year before delivery)');
     }
     /* his word (9 Dec): the brokerage SALES agent's and MANAGER's incentive, each its % of the FINAL price (after the
        discount and everything); the company's own commission is never written */
     if (withInc && inc) {
       var sv = money(Math.round(s.total * inc.sales / 100)), mv = money(Math.round(s.total * inc.manager / 100));
       L.push('');
-      if (T.ar) { L.push(SQ + 'حافز مسؤول المبيعات ' + inc.sales + '%: ' + sv + ' جنيه'); L.push(SQ + 'حافز مدير المبيعات ' + inc.manager + '%: ' + mv + ' جنيه'); }
+      if (T.ar) { L.push(SQ + 'حافز مسؤول المبيعات ' + iso(inc.sales + '%') + ': ' + sv + ' جنيه'); L.push(SQ + 'حافز مدير المبيعات ' + iso(inc.manager + '%') + ': ' + mv + ' جنيه');   /* 10 Dec: each N% held as one piece, so it never reads %N */ }
       else { L.push(SQ + 'Sales incentive ' + inc.sales + '%: EGP ' + sv); L.push(SQ + 'Manager incentive ' + inc.manager + '%: EGP ' + mv); }
     }
     if (agent && (agent.name || agent.phone)) {
@@ -906,7 +926,9 @@
       notes: function (d, off, wait) { return ['تُسدد الأقساط كل 3 أشهر.', 'الأرقام محسوبة من سعر القائمة بتاريخ ' + d + '.'].concat(off ? ['يُطبق الخصم على المتبقي بعد المقدم والدفعات.'] : []).concat(wait ? ['لا أقساط خلال أول 3 سنوات.'] : []); },
       schedT: 'جدول السداد', schedSub: function (d) { return 'كل الدفعات، من تاريخ العرض ' + d + '.'; }, cols: { year: 'السنة', due: 'تاريخ الاستحقاق', what: 'الدفعة', amt: 'المبلغ (جنيه)' },
       year: function (y) { return 'السنة ' + y; }, rowDown: 'المقدم', rowBulk: 'دفعة', rowInst: function (n, of) { return 'القسط ' + n + ' من ' + of; },
-      rentLine: function (v, y) { return 'العائد الإيجاري لك: ' + v + ' في نهاية كل سنة من أول ' + y + ' سنوات.'; }
+      rentLine: function (v, y) { return 'العائد الإيجاري لك: ' + v + ' في نهاية كل سنة من أول ' + y + ' سنوات.'; },
+      sMaint: 'الصيانة', maint: function (pc) { return 'الصيانة ' + pc + '% من سعر القائمة'; }, maintSub: function (d) { return 'دفعة واحدة قبل التسليم بسنة · ' + d; },
+      payable: 'إجمالي المستحق مع الصيانة', rowMaint: function (pc) { return 'الصيانة ' + pc + '%'; }
     } : {
       unitCode: 'Unit code', units: 'Units', use: 'Use', floor: 'Floor', area: 'Area', indoor: 'Indoor area', outdoor: 'Outdoor area',
       price: 'List price', totalPrice: 'Total list price', perM: 'Price per m²', thisUnit: 'This ' + ctx.use[0].toLowerCase() + ', ' + ctx.unitName, theseUnits: 'The ' + ctx.use[1] + ' in this offer: ' + ctx.unitName,
@@ -922,7 +944,9 @@
       notes: function (d, off, wait) { return ['Instalments are paid every 3 months.', 'Figures are worked from the list price on ' + d + '.'].concat(off ? ['The discount applies to what remains after the down payment and the bulk payments.'] : []).concat(wait ? ['No instalment is due for the first 3 years.'] : []); },
       schedT: 'Payment schedule', schedSub: function (d) { return 'Every payment, from the offer date of ' + d + '.'; }, cols: { year: 'Year', due: 'Due date', what: 'Payment', amt: 'Amount (EGP)' },
       year: function (y) { return 'Year ' + y; }, rowDown: 'Down payment', rowBulk: 'Bulk payment', rowInst: function (n, of) { return 'Instalment ' + n + ' of ' + of; },
-      rentLine: function (v, y) { return 'Rent income to you: ' + v + ' at the end of each of the first ' + y + ' years.'; }
+      rentLine: function (v, y) { return 'Rent income to you: ' + v + ' at the end of each of the first ' + y + ' years.'; },
+      sMaint: 'Maintenance', maint: function (pc) { return 'Maintenance, ' + pc + '% of the list price'; }, maintSub: function (d) { return 'One payment, one year before delivery · ' + d; },
+      payable: 'Total payable with maintenance', rowMaint: function (pc) { return 'Maintenance ' + pc + '%'; }
     };
 
     /* ============ 1. cover: the line's render, the logo and the line in the panel, the unit and the date ============ */
@@ -1083,6 +1107,12 @@
       row(L8.rentRow(s.rent.pct), L8.rentSub(s.rent.years, s.rent.dates.map(T.mon).join(RTL ? '، ' : ', ')), L8.aYear(T.egp(s.rent.each)));
       row(L8.rentAll, null, T.egp(s.rent.each * s.rent.years), { bold: true, colour: C.primary });
     }
+    if (s.maint) {
+      ly += 8;
+      section(L8.sMaint);
+      row(L8.maint(s.maint.pct), L8.maintSub(T.day(s.maint.date)), T.egp(s.maint.amount));
+      row(L8.payable, null, T.egp(s.payable), { bold: true, colour: C.primary });
+    }
     var notes = L8.notes(T.day(when), !!s.off, plan.rest.firstMonth > 3);
     if (u.multi) notes.push(L8.together + '.');
     ly += 6;
@@ -1100,7 +1130,8 @@
       return { what: r.kind === 'down' ? L8.rowDown : r.kind === 'bulk' ? L8.rowBulk : L8.rowInst(++qn, s.quarters), date: r.date, months: r.month, amount: r.amount };
     });
     var TW = W - 2 * M - 12, ty0 = 110, hhd = 22, rh2 = 15.4, PAD = 7, FIT = 34, GAP = 14, lastYr = 0;
-    items.forEach(function (it) { it.year = Math.max(1, Math.ceil(it.months / 12)); it.start = it.year !== lastYr; lastYr = it.year; });
+    if (s.maint) items.push({ what: L8.rowMaint(s.maint.pct), date: s.maint.date, months: 99999, amount: s.maint.amount, maint: true });
+    items.forEach(function (it) { it.year = it.maint ? 0 : Math.max(1, Math.ceil(it.months / 12)); it.start = it.year !== lastYr; lastYr = it.year; });
     var split = items.length > FIT, cut = items.length;
     if (split) {
       var best = Infinity;
@@ -1111,7 +1142,7 @@
     var per = Math.max.apply(null, tables.map(function (t) { return t.length; }));
     var tw = split ? (TW - GAP) / 2 : TW, bodyTop = ty0 + hhd, totalTop = bodyTop + per * rh2;
     var HEAD = L8.cols, keys = ['year', 'due', 'what', 'amt'];
-    function textOf(it, k) { return k === 'year' ? (it.start ? L8.year(it.year) : '') : k === 'due' ? T.day(it.date) : k === 'what' ? it.what : money(it.amount); }
+    function textOf(it, k) { return k === 'year' ? (it.start && !it.maint ? L8.year(it.year) : '') : k === 'due' ? T.day(it.date) : k === 'what' ? it.what : money(it.amount); }
     var bs = split ? 8 : 8.5, cols;
     for (;;) {
       cols = keys.map(function (k) {
@@ -1137,7 +1168,7 @@
       cols.forEach(function (cl, ci) { cell(HEAD[cl.k], x0, ci, ty0, hhd, 7.8); });
       list.forEach(function (it, i) {
         var top = bodyTop + i * rh2;
-        if (it.start) { fill(C.years[(it.year - 1) % 2]); R(x0, top, tw, rh2, 'F'); }
+        if (it.start) { fill(it.maint ? C.accentTint : C.years[(it.year - 1) % 2]); R(x0, top, tw, rh2, 'F'); }
         cols.forEach(function (cl, ci) {
           if (cl.k === 'year') { if (!it.start) return; font('semi', bs); ink(C.primary); }
           else if (cl.k === 'amt') { font(it.start ? 'semi' : 'medium', bs); ink(C.primary); }
@@ -1154,10 +1185,10 @@
       stroke(C.tableBorder, 0.8); R(x0, ty0, tw, totalTop - ty0, 'S');
     });
     /* the table RE-ADDED, not the total restated: a copied total would print even if the rows did not add up */
-    if (running !== s.total) throw new Error('The schedule adds to ' + running + ', not ' + s.total + '. No document.');
+    if (running !== s.payable) throw new Error('The schedule adds to ' + running + ', not ' + s.payable + '. No document.');
     fill(C.totalFill); R(M, totalTop, TW, hhd, 'F');
     font('semi', 9.5); ink(C.primary);
-    put(L8.planTotal, M + PAD + 1, totalTop + hhd / 2 + 3.4);
+    put(s.maint ? L8.payable : L8.planTotal, M + PAD + 1, totalTop + hhd / 2 + 3.4);
     put(T.egp(running), M + TW - PAD - 1, totalTop + hhd / 2 + 3.4, { align: 'right' });
     stroke(C.tableBorder, 0.8); R(M, totalTop, TW, hhd, 'S');
     stroke(C.primary, 1.1); Ln(M, totalTop, M + TW, totalTop);

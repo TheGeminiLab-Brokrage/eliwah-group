@@ -113,10 +113,13 @@
   /* at rest: fit the row to the area now on screen. If the page was scrolled
      down into the last area, glide back up to the tabs FIRST, then fit
      (fitting first would cut the page under the reader and make it jump). */
+  var from = -1;   /* the area a swipe started on */
   function settle() {
     if (touching) return;
     var t = at(), i = Math.round(t);
     if (Math.abs(t - i) > 0.02) return;                       /* still snapping: the next scroll settles it */
+    var changed = i !== (from < 0 ? cur : from);              /* 9 Dec 2026 fix: only a NEW area may glide the page up */
+    from = -1;
     moving = false;
     target = -1;
     mark(Math.max(0, Math.min(panels.length - 1, i)));
@@ -125,7 +128,10 @@
     var cut = track.offsetHeight - panels[cur].offsetHeight;
     var room = document.documentElement.scrollHeight - cut - innerHeight;
     var tabsTop = tabs.getBoundingClientRect().top + scrollY - 12;
-    var to = Math.max(0, Math.min(scrollY, room, tabsTop));
+    /* 9 Dec 2026, his report ("when I scroll down, it pushes me to scroll up"): an up-down swipe over the cards ended
+       here too (touchend) and the page was glided back to the tabs every time. Now: back to the tabs only when the
+       reader moved to ANOTHER area; otherwise only as far as the page must, so it is never cut under the reader. */
+    var to = Math.max(0, changed ? Math.min(scrollY, room, tabsTop) : Math.min(scrollY, room));
     if (to < scrollY - 1) {
       window.scrollTo({ top: to, behavior: N.reduced ? 'auto' : 'smooth' });
       var t0 = Date.now();
@@ -133,7 +139,7 @@
     } else fit();
   }
   track.addEventListener('scroll', function () {
-    if (!moving) { moving = true; open(); panels.forEach(function (pn) { pn.inert = false; }); }
+    if (!moving) { moving = true; from = cur; open(); panels.forEach(function (pn) { pn.inert = false; }); }
     if (!raf) raf = requestAnimationFrame(function () {
       raf = 0;
       var t = at();
@@ -146,7 +152,7 @@
   }, { passive: true });
   if ('onscrollend' in window) track.addEventListener('scrollend', function () { clearTimeout(settleT); settle(); });
   track.addEventListener('touchstart', function () { touching = true; }, { passive: true });
-  function lift() { touching = false; clearTimeout(settleT); settleT = setTimeout(settle, 140); }
+  function lift() { touching = false; clearTimeout(settleT); if (moving) settleT = setTimeout(settle, 140); }   /* a plain up-down swipe moved no area: nothing to settle */
   track.addEventListener('touchend', lift, { passive: true });
   track.addEventListener('touchcancel', lift, { passive: true });
   tabs.addEventListener('keydown', function (e) {

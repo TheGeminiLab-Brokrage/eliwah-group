@@ -9,6 +9,11 @@
      the first quarter 3 months after today. Rent income: 4% (5%) of the TOTAL price, received at the end of each
      of the first 3 years. Nothing is written about rent after delivery (his word).
    - The 15% plan: the instalments start after 3 years.
+   - MAINTENANCE (his word, 9 Dec 2026: "you already know the EMC maintenance ... also 99", from the old offer app, his rule of
+     5 Nov 2026): 10% of the LIST price (before any discount), ONE payment one year before delivery: month 24 for
+     East Hub · EMC (delivery 3 years), month 30 for 99 Mall · 9MC (delivery 3.5 years). It is not part of the plan:
+     it stays out of the rows, the plan total and the incentive, and is added on top in "Total payable". Project config
+     maintenance: { pct, month }; a project without it (Key, Circle: no figure from Eliwah) shows none.
    Amounts are whole pounds; the last instalment takes the rounding, so the parts always add up.
    With no price (price null) the same schedule comes out in percent of the price.
    ------------------------------------------------------------------ */
@@ -21,7 +26,7 @@
   }
 
   /* plan: { down, bulks:[{month,pct}], rest:{years, firstMonth, off}, rent:{pct, years} } (all pct as 10 = 10%) */
-  function schedule(plan, price, start) {
+  function schedule(plan, price, start, maintenance) {
     var pctMode = !(price > 0);
     var P = pctMode ? 100 : price;
     var r = pctMode ? function (n) { return Math.round(n * 1000) / 1000; } : Math.round;
@@ -48,7 +53,10 @@
     rows.sort(function (a, b) { return a.month - b.month; });
     var rent = plan.rent ? { each: r(P * plan.rent.pct / 100), years: plan.rent.years, pct: plan.rent.pct,
       dates: Array.apply(null, Array(plan.rent.years)).map(function (_, k) { return addMonths(start, 12 * (k + 1)); }) } : null;
+    var maint = maintenance && maintenance.pct > 0 ? { pct: maintenance.pct, month: maintenance.month, date: addMonths(start, maintenance.month), amount: r(P * maintenance.pct / 100) } : null;
+    var total = r(paidBefore + net);
     return {
+      maint: maint, payable: maint ? r(total + maint.amount) : total,
       pctMode: pctMode, price: P, rows: rows, down: down, bulks: paidBefore - down, remaining: remaining,
       off: off, net: net, quarters: n, each: each, total: r(paidBefore + net), rent: rent,
       firstQuarter: addMonths(start, plan.rest.firstMonth), lastQuarter: addMonths(start, plan.rest.firstMonth + 3 * (n - 1))
