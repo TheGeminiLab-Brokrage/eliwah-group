@@ -41,6 +41,7 @@
   var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var ORD_AR = { 1: 'الأول', 2: 'الثاني', 3: 'الثالث', 4: 'الرابع', 5: 'الخامس', 6: 'السادس', 7: 'السابع', 8: 'الثامن', 9: 'التاسع' };
   var USE_AR = { Shop: 'محل', Clinic: 'عيادة', Office: 'مكتب', Apartment: 'شقة', Unit: 'وحدة' };
+  var USE_AR_MANY = { Shop: 'محلات', Clinic: 'عيادات', Office: 'مكاتب', Apartment: 'شقق', Unit: 'وحدات' };
   var RLM = String.fromCharCode(0x200F);
   /* an English name inside Arabic: held together left to right (Main Marks post.js isoPct), or "99 Mall · 9MC" reads "Mall · 9MC 99" */
   function iso(s) { return String.fromCharCode(0x2066) + s + String.fromCharCode(0x2069); }
@@ -92,6 +93,16 @@
     W.area = W.sqm(u.m2) + (u.outM2 ? ' + ' + W.sqm(u.outM2) + (ar ? ' خارجي' : ' outdoor') : '');
     /* several units offered as one: "Shop GR-7 + GR-8" (his word: "stated as one unit") */
     W.title = W.use + ' ' + ctx.unitName;
+    /* 10 Dec 2026, his report ("the arabic still messed up when the user selects multiple units ... one or 2 fine, more
+       units it gets messed up"): "A501 + A506 + A515 + A516" was ONE run of English inside an Arabic line; too long for
+       the WhatsApp bubble, it wrapped, and in right-to-left text the wrapped end ("+ A517") landed at the start of the
+       next line. Now, in Arabic, several units are named the Arabic way: the plural, then the codes joined by the Arabic
+       comma, each code closed by a right-to-left mark, so every code stands alone, the list reads right to left and
+       can only break between two codes: "مكاتب A501، A506، A515". One unit: as before. */
+    var many = u.multi && u.multi.length > 1;
+    W.codes = ar && many ? u.multi.join(RLM + '، ') + RLM : (ar ? iso(ctx.unitName) : ctx.unitName);
+    W.useN = ar && many ? (USE_AR_MANY[ctx.use[0]] || W.use) : W.use;
+    W.count = ar && many ? u.multi.length + ' ' + W.useN : W.use;
     return W;
   }
 
@@ -252,7 +263,8 @@
     var ctx = c.ctx, s = c.s, pl = c.pl, T = words(lang, ctx), L = [];
     var bulks = s.rows.filter(function (r) { return r.kind === 'bulk'; });
     if (T.ar) {
-      L.push('*' + T.use + ' ' + iso(ctx.unitName) + ' · ' + T.line + ' · ' + iso(ctx.p.name) + '*');   /* 10 Dec: an Arabic word first, so WhatsApp sets the message right to left */
+      L.push('*' + T.useN + ' ' + T.codes + '*');
+      L.push(T.line + ' · ' + iso(ctx.p.name));   /* 10 Dec: an Arabic word first, so WhatsApp sets the message right to left */
       L.push(T.floor + ' · ' + T.area);
       L.push('السعر: ' + T.egp(ctx.price));
       L.push('الخطة: ' + T.plan(pl));
@@ -518,10 +530,10 @@
        WhatsApp lays a whole message out by its FIRST VISIBLE LETTER (the invisible right-to-left mark was not enough on
        his iPhone). The post opened with the unit code, A606, so the whole Arabic text ran left to right. Every Arabic
        line now starts with an Arabic word; English names and codes stay held in place inside (iso). */
-    L.push(T.ar ? T.use + ' ' + iso(ctx.unitName) : ctx.unitName);
+    L.push(T.ar ? T.useN + ' ' + T.codes : ctx.unitName);
     L.push(T.ar ? T.line + ' · ' + iso(ctx.p.name) : (ctx.p.name + ' · ' + ctx.l.name).toUpperCase());
     L.push('');
-    L.push(SQ + T.use + ' · ' + T.area);
+    L.push(SQ + (T.ar ? T.count : T.use) + ' · ' + T.area);
     L.push(SQ + T.floor + ' · ' + T.place);
     L.push(SQ + T.plan(pl));
     L.push('');
@@ -561,6 +573,11 @@
   }
 
   var imgs = {};
+  /* 10 Dec 2026, his report ("east hub logo does not show in the image in the whatsapp post"): a logo SVG with pictures
+     inside it (East Hub, Circle, Key) is drawn blank onto a canvas by a phone's Safari, before its inner pictures are
+     decoded. Everything DRAWN (the post picture, the PDF) uses the PNG beside each logo SVG (scripts/logo-pngs.js);
+     the pages keep the SVGs. */
+  function raster(src) { return /-logo\.svg$/.test(src) ? src.replace(/\.svg$/, '.png') : src; }
   function loadImage(src) {
     if (!imgs[src]) imgs[src] = new Promise(function (ok, no) {
       var im = new Image();
@@ -581,7 +598,7 @@
     var F = AR ? '"IBM Plex Sans Arabic", "Montserrat", "Segoe UI", Arial, sans-serif' : '"Montserrat", "Segoe UI", Arial, sans-serif';
     var fontsReady = document.fonts && document.fonts.load ? Promise.all(['600 100px Montserrat', '500 30px Montserrat', '700 22px Montserrat', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
       .map(function (f) { return document.fonts.load(f, AR ? 'عيادة' : 'A'); })).catch(function () {}) : Promise.resolve();
-    return Promise.all([loadImage(p.logo), loadImage(fl.img), loadImage(p.card), fontsReady]).then(function (g) {
+    return Promise.all([loadImage(raster(p.logo)), loadImage(fl.img), loadImage(p.card), fontsReady]).then(function (g) {
       var logo = g[0], plan = g[1], render = g[2];
       var W = 1200, PAD = 56, IW = W - 2 * PAD;
       var DW = IW, DH = Math.round(DW * fl.h / fl.w);
@@ -630,7 +647,7 @@
       var y = yText;
       x.fillStyle = 'rgba(255,255,255,.62)'; x.font = (AR ? '600 26px ' : '700 22px ') + F;
       if ('letterSpacing' in x && !AR) x.letterSpacing = '4px';
-      start(AR ? T.use : String(T.use).toUpperCase(), y + 22);
+      start(AR ? T.count : String(T.use).toUpperCase(), y + 22);   /* Arabic, several units: "8 مكاتب" */
       if ('letterSpacing' in x) x.letterSpacing = '0px';
       x.fillStyle = LIME;
       var codeTxt = ctx.unitName, cs = 104;
@@ -799,7 +816,7 @@
     });
   }
   function logoPng(src, colour) {
-    return loadImage(src).then(function (im) {
+    return loadImage(raster(src)).then(function (im) {
       var w = 1400, h = Math.round(w * im.naturalHeight / im.naturalWidth), cv = document.createElement('canvas');
       cv.width = w; cv.height = h;
       var x = cv.getContext('2d'); x.drawImage(im, 0, 0, w, h);
