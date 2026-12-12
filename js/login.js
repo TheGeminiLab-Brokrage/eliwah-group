@@ -20,6 +20,9 @@
   function nextPage() {
     var raw = new URLSearchParams(location.search).get('next') || '';
     if (/^[a-z0-9\-]+\.html(\?[^#]*)?$/i.test(raw)) return raw;
+    /* BUILD 19 (his word, 12 Dec 2026), as Main Marks js/login.js: a manager with nowhere asked for lands on
+       "Lead or sell" (start.html), the choice between Team Pulse and the sales app; everyone else on the projects */
+    if (window.MM && MM.auth && MM.auth.leads && MM.auth.leads()) return 'start.html';
     return 'projects.html';
   }
   /* 10 Dec 2026: Profile > Change password opens this page with ?change=1 for a person already signed in; it used to

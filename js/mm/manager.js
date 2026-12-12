@@ -845,7 +845,7 @@
       return out.join(' · ');
     }
     function unitText(e) { return nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '') + (e.v ? ' · ' + money(e.v) : ''); }
-    function detail(e) { return (isVisit(e) ? followed(e).text : e.u ? unitText(e) : [prod(e.p), e.k === 'meeting' && e.on ? t('Online') : '', e.ch ? CH[e.ch] : ''].filter(Boolean).join(' · ')) + (e.ho && !e.wait ? ' · ' + sentBy(e) : ''); }
+    function detail(e) { return (isVisit(e) ? followed(e).text : e.u ? unitText(e) : [e.k === 'meeting' && e.pj && B.projectName ? B.projectName(e.pj) : '', prod(e.p), e.k === 'meeting' && e.on ? t('Online') : '', e.ch ? CH[e.ch] : ''].filter(Boolean).join(' · ')) + (e.ho && !e.wait ? ' · ' + sentBy(e) : ''); }
     /* build 136: on the manager's page an ENTRY in a feed opens to its own sheet (who entered it, and the
        way to remove it with a reason). An offer is not an entry: it was sent, and it stays as it is. */
     function feed(list, withName) {
@@ -1554,6 +1554,7 @@
     }
     function openTeamEntry(e) {
       var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
+      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1682,6 +1683,7 @@
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
       if (!MY) return openTeamEntry(e);
       var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
+      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1739,6 +1741,23 @@
         '<label class="fld">' + t('Note') + '<textarea id="rNote" rows="2" maxlength="300"></textarea></label><p class="hint">' + t('The note stays with the entry. “Other” needs a note.') + '</p></div></div>';
     }
     /* in person or online: on the box, and on a meeting recorded by itself */
+    /* ELIWAH BUILD 19 (his ask, 12 Dec 2026): a meeting names its PROJECT first (several projects), then a unit type
+       that project really has. The project must be chosen: a meeting is never filed under a project by default. */
+    function manyProjects() { return !!(B.projects && B.projects.length > 1); }
+    function typeOptions(id) {
+      var p = (B.projects || []).filter(function (x) { return x.id === id; })[0];
+      return (p ? p.products : B.products).map(function (x) { return '<option value="' + esc(x) + '">' + esc(prod(x)) + '</option>'; }).join('');
+    }
+    function meetProject() {
+      if (!manyProjects()) return '';
+      return '<label class="fld">' + t('Project') + '<select id="rJ"><option value="">' + t('Choose the project') + '</option>' + B.projects.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '</select></label>';
+    }
+    function meetType() { return '<label class="fld">' + t('Unit type') + '<select id="rP"' + (manyProjects() ? ' disabled' : '') + '>' + (manyProjects() ? '<option value="">' + t('Choose the project first') + '</option>' : typeOptions(null)) + '</select></label>'; }
+    document.addEventListener('change', function (ev) {
+      var j = ev.target; if (!j || j.id !== 'rJ' || !$('rP')) return;
+      $('rP').innerHTML = j.value ? typeOptions(j.value) : '<option value="">' + t('Choose the project first') + '</option>';
+      $('rP').disabled = !j.value;
+    });
     function whereField(id) {
       return '<div class="fld"><span>' + t('Where') + '</span><div class="chips" id="' + id + '"><button class="chip" type="button" data-where="person" aria-pressed="true">' + t('In person') + '</button><button class="chip" type="button" data-where="online" aria-pressed="false">' + t('Online') + '</button></div></div>';
     }
@@ -1897,7 +1916,7 @@
       var price = function (label) { return '<label class="fld">' + label + '<input id="rV" type="text" inputmode="numeric" autocomplete="off"></label>'; };
       var body;
       if (went) body = company + '<div class="range">' + date + mate(t('Also went')) + '</div>';
-      else if (k === 'meeting') body = company + '<div class="range"><label class="fld">' + t('Unit type') + '<select id="rP">' + B.products.map(function (p, i) { return '<option value="' + i + '">' + esc(prod(p)) + '</option>'; }).join('') + '</select></label>' + date + '</div>' + whereField('rW2');
+      else if (k === 'meeting') body = company + meetProject() + '<div class="range">' + meetType() + date + '</div>' + whereField('rW2');
       else if (k === 'reservation') body = company + unit + meetBox() + '<div class="range">' + price(t('Reservation price, EGP')) + date + '</div>' + mate(t('Split the deal with'));
       else body = '<label class="fld">' + t('Which reservation was signed') + '<select id="rR">' + A.open.map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.u + ' · ' + book[e.c].name + ' · ' + fmt(e.d)) + '</option>'; }).join('') + '<option value="">' + t('A unit with no reservation recorded') + '</option></select></label>' +
         '<div class="form" id="rFree"' + (A.open.length ? ' hidden' : '') + '>' + company + unit + mate(t('Split the deal with')) + '</div>' + meetBox() + MM.contractPlan.field(A.open.length ? A.open[0].p : undefined, '') + '<div class="range">' + price(t('Contract price, EGP')) + date + '</div>';
@@ -1971,7 +1990,7 @@
         pickExact(); if ($('rC').value === '') return bad(t('Choose the brokerage company.'));
         r.c = +$('rC').value;
       }
-      if (k === 'meeting') r.p = B.products[+$('rP').value];
+      if (k === 'meeting') { if (manyProjects()) { if (!$('rJ').value) return bad(t('Choose the project.')); r.pj = $('rJ').value; } r.p = $('rP').value; }
       if (k === 'reservation' || (k === 'contract' && !rs)) {
         code = $('rU').value.trim().toUpperCase(); u = B.unit(code);
         if (!code) return bad(t('Enter the unit code.'));
@@ -2337,7 +2356,11 @@
           '<section class="card door230"><h2>' + (ADM ? t('Team reports') : t('Make a report')) + ' <em>' + periodName() + '</em></h2><p class="note">' + t('Choose what it is about and what it holds. You see it before the file is made.') + '</p>' +
             '<button class="btn" type="button" data-rp="team">' + svg('dl') + (ADM ? t('Make a team report') : t('Make a report')) + '</button></section>' +
           (A.people.length > 1 ? '<section class="card door230"><h2>' + t('Compare sales agents') + '</h2><p class="note">' + t('Two to four side by side: sales, active and effective companies, and the work behind them.') + '</p>' +
-            '<button class="btn ghost" type="button" data-cmp="">' + t('Compare sales agents') + '</button></section>' : '');
+            '<button class="btn ghost" type="button" data-cmp="">' + t('Compare sales agents') + '</button></section>' : '') +
+          /* ELIWAH BUILD 19 (his word, 12 Dec 2026: "the inventory download for the admin and managers"): the admin has it on
+             her page (Main Marks js/admin.js); a manager here. Every available unit, as the app reads it now (js/mm/invexport.js). */
+          (!ADM && !MY && MM.invExport && MM.invExport.projects().length ? '<section class="card door230"><h2>' + t('The inventory') + '</h2><p class="note">' + t('Every available unit of every project, read from the live lists now, as one Excel file.') + '</p>' +
+            '<button class="btn ghost" type="button" data-inv="1">' + svg('dl') + t('Download the inventory') + '</button></section>' : '');
       },
       profile: function () {
         if (MY) return profileMy();
@@ -2573,7 +2596,7 @@
         var unit = '<label class="fld">' + t('Unit code') + '<input id="rU" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p class="chk wait" id="rChk">' + t('Type the unit code to see the unit.') + '</p>';
         var price = function (label) { return '<label class="fld">' + label + '<input id="rV" type="text" inputmode="numeric" autocomplete="off"></label>'; };
         if (went) body = person + company + '<div class="range">' + date + second(t('Also went'), true) + '</div>';
-        else if (k === 'meeting') body = person + company + '<div class="range"><label class="fld">' + t('Unit type') + '<select id="rP">' + B.products.map(function (p, n) { return o(n, prod(p)); }).join('') + '</select></label>' + date + '</div>' + whereField('rW2');
+        else if (k === 'meeting') body = person + company + meetProject() + '<div class="range">' + meetType() + date + '</div>' + whereField('rW2');
         else if (k === 'reservation') body = person + company + unit + meetBox() + '<div class="range">' + price(t('Reservation price, EGP')) + date + '</div>' + second(t('Split the deal with'));
         else body = '<label class="fld">' + t('Which reservation was signed') + '<select id="rR">' + A.open.map(function (e) { return o(e.id, e.u + ' · ' + book[e.c].name + ' · ' + TEAM[e.m].name + ' · ' + fmt(e.d)); }).join('') + '<option value="">' + t('A unit with no reservation recorded') + '</option></select></label>' +
           '<div class="form" id="rFree"' + (A.open.length ? ' hidden' : '') + '>' + person + company + unit + second(t('Split the deal with')) + '</div>' + meetBox() + MM.contractPlan.field(A.open.length ? A.open[0].p : undefined, '') + '<div class="range">' + price(t('Contract price, EGP')) + date + '</div>';
@@ -2604,7 +2627,7 @@
           pickExact(); if ($('rC').value === '') return bad(t('Choose the brokerage company.'));
           r.c = +$('rC').value; r.m = +$('rM').value;
         }
-        if (k === 'meeting') r.p = B.products[+$('rP').value];
+        if (k === 'meeting') { if (manyProjects()) { if (!$('rJ').value) return bad(t('Choose the project.')); r.pj = $('rJ').value; } r.p = $('rP').value; }
         if (k === 'reservation' || (k === 'contract' && !rs)) {
           code = $('rU').value.trim().toUpperCase(); u = B.unit(code);
           if (!code) return bad(t('Enter the unit code.'));
@@ -3363,6 +3386,10 @@
       /* build 230: the compare and report pop-ups */
       var pz = e.target.closest('[data-cmpid],[data-cmpw],[data-rpk],[data-rpw],[data-rps],[data-popr]');
       if (pz && popTap(pz)) return;
+      /* ELIWAH BUILD 19: the inventory download (js/mm/invexport.js) */
+      if (hit('data-inv')) { var ib = hit('data-inv'); if (ib.disabled) return; ib.disabled = true; ib.classList.add('busy'); toast(t('Reading the live lists…'));
+        MM.invExport.download().then(function (file) { toast(t('Downloaded as Excel: {name}', { name: file })); }, function () { toast(t('The inventory could not be read. Try again.')); })
+          .then(function () { ib.disabled = false; ib.classList.remove('busy'); }); return; }
       if (hit('data-cmp')) { openCmp(hit('data-cmp').dataset.cmp === '' ? null : +hit('data-cmp').dataset.cmp); return; }
       if (hit('data-rp')) { openRp(hit('data-rp').dataset.rp); return; }
       var d = hit('data-dl'), c = hit('data-c'), m = hit('data-m'), f = hit('data-f'), r = hit('data-r'), g = hit('data-go'), k = hit('data-k'), l = hit('data-lang');

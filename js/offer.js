@@ -342,7 +342,7 @@
     });
     var key = facts.map(function (x) { return x.c + ':' + p.plans + '-' + c.pl.id; }).sort().join('+');
     var row = { company: who.audience === 'broker' ? who.company : null, propose: !!(who.audience === 'broker' && who.isNew), product: product,
-      channel: channel, unit: u.multi ? null : facts[0].c, area: u.multi ? null : u.m2, value: ctx.price || null, key: key, units: facts };
+      project: p.id, channel: channel, unit: u.multi ? null : facts[0].c, area: u.multi ? null : u.m2, value: ctx.price || null, key: key, units: facts };
     var ref = null;
     return function (stage) {
       if (stage === 'start') { ref = A.offerLeaving(row); return; }

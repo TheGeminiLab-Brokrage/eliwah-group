@@ -322,91 +322,8 @@
   /* book.live may also be a LIST of links, tried in order (9MC and EMC, build 9: the published
      sheets the old offer app reads; a sheet answers in CSV, read as one tab). Each link gets its
      own 8 s, so a stalled first link does not starve the next. */
-  function csvRows(text) {
-    var rows = [], row = [], f = '', q = false;
-    for (var i = 0; i < text.length; i++) {
-      var c = text[i];
-      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
-      if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c;
-    }
-    if (f !== '' || row.length) { row.push(f); rows.push(row); }
-    return rows;
-  }
-  function fetchList(urls, i) {
-    var ctl = window.AbortController ? new AbortController() : null;
-    var t = setTimeout(function () { if (ctl) ctl.abort(); }, urls.length > 1 ? 8000 : 12000);
-    return fetch(urls[i], ctl ? { signal: ctl.signal } : {}).then(function (r) {
-      if (!r.ok) throw new Error('status ' + r.status);
-      return r.text();
-    }).then(function (text) {
-      clearTimeout(t);
-      return /^\s*\{/.test(text) ? JSON.parse(text) : { sheets: { list: csvRows(text) } };
-    }).catch(function (e) {
-      clearTimeout(t);
-      if (i + 1 < urls.length) return fetchList(urls, i + 1);
-      throw e;
-    });
-  }
-  /* a list's rows: unit code -> { status, area, outdoor }, columns found by HEADER on every tab */
-  function rowsMap(j) {
-    var map = {};
-    Object.keys(j.sheets || {}).forEach(function (k) {
-      var rows = j.sheets[k] || [], h = -1;
-      rows.forEach(function (r, i) { if (h < 0 && r.some(function (v) { return /^unit code$/i.test(String(v).trim()); })) h = i; });
-      if (h < 0) return;
-      var col = function (n) { return rows[h].findIndex(function (v) { return String(v).trim().toLowerCase() === n; }); };
-      var cC = col('unit code'), cS = col('status'), cA = col('indoor area'), cO = col('outdoor area'), cP = col('total unit price');
-      rows.slice(h + 1).forEach(function (r) {
-        var c = String(r[cC] || '').trim().toUpperCase();
-        if (c) map[c] = { status: String(r[cS] || '').trim(), area: +String(r[cA] || '').replace(/,/g, '') || null, out: cO >= 0 ? (+r[cO] || 0) : null, price: cP >= 0 ? money(r[cP]) : null };
-      });
-    });
-    return map;
-  }
-  /* a price on the list: "6,650,000" or 6650000.0 -> 6650000; anything else (blank, words) -> null, and no price is shown */
-  function money(v) { var s = String(v == null ? '' : v).replace(/[,\s٬]/g, ''); return /^\d+(\.\d+)?(e\+?\d+)?$/i.test(s) && +s > 0 ? Math.round(+s) : null; }   /* "2.405E7" (99 Mall GR-22) = 24,050,000 */
-  function applyMap(plans, map) {
-    plans.forEach(function (pl) {
-      pl.units.forEach(function (u) {
-        var row = map[String(u.code).toUpperCase()];
-        u.status = !row ? 'No longer listed' : /^available$/i.test(row.status) ? 'Available' : (row.status || 'No status');
-        if (row && row.area) u.m2 = row.area;
-        if (row && row.out !== null) u.outM2 = row.out;
-        if (row) u.livePrice = row.price;
-      });
-    });
-  }
-  /* 9 Dec 2026 (his word: "those are the links you must be linked to"): a floor may read ITS OWN list (pl.liveList:
-     99 Mall and Key Mall, through the same Apps Script, ?file=99 / ?file=key). The answer is believed only if it is
-     that file (its name holds pl.liveList.expect): until the script is re-deployed it still answers with Circle's file,
-     and then the floor keeps the list saved with the build. */
-  function readLive(book) {
-    var ids = Object.keys(book.plans), jobs = [];
-    if (book.live) {
-      var mine = ids.filter(function (id) { return !book.plans[id].fixed && !book.plans[id].liveList; }).map(function (id) { return book.plans[id]; });
-      jobs.push(fetchList([].concat(book.live), 0).then(function (j) {
-        var map = rowsMap(j);
-        if (!Object.keys(map).length) throw new Error('empty list');
-        applyMap(mine, map);
-        mine.forEach(function (pl) { pl.fresh = true; });
-        return true;
-      }).catch(function () { mine.forEach(function (pl) { pl.fresh = false; }); return false; }));
-    }
-    var byUrl = {};
-    ids.forEach(function (id) { var pl = book.plans[id]; if (pl.liveList) (byUrl[pl.liveList.url] = byUrl[pl.liveList.url] || []).push(pl); });
-    Object.keys(byUrl).forEach(function (url) {
-      var pls = byUrl[url], expect = pls[0].liveList.expect;
-      jobs.push(fetchList([url], 0).then(function (j) {
-        if (String(j.file || '').toUpperCase().indexOf(expect) < 0) throw new Error('not ' + expect);   /* not that file: keep the saved list */
-        var map = rowsMap(j);
-        if (!Object.keys(map).length) throw new Error('empty');
-        applyMap(pls, map);
-        pls.forEach(function (pl) { pl.fresh = true; pl.asOf = j.updated || pl.asOf; });
-        return true;
-      }).catch(function () { pls.forEach(function (pl) { pl.fresh = false; }); return false; }));
-    });
-    return Promise.all(jobs).then(function (r) { book.fresh = r.length ? r.every(Boolean) : false; return book.fresh; });
-  }
+  /* BUILD 19: the reader itself is js/live-lists.js (the same code, shared with the inventory download) */
+  function readLive(book) { return window.ELI_LIVE.readLive(book); }
 
 
   /* ---- a line's own page, laid out EXACTLY as Main Marks' (build 10, 8 Dec 2026; js/lineflow.js there):
@@ -511,6 +428,22 @@
     if (failed) {
       s.appendChild(el('p', 'q-warn', 'Could not refresh availability. Showing it as of ' + fmtDay(asOf) + '; check before you send.'));
     }
+
+    /* BUILD 19: FIND A UNIT (his word, 12 Dec 2026: "find a unit logic should be like main marks"): Main Marks' own
+       js/finder.js, the closed bar above step 1. It owns nothing: it reads this line's units (each with the price
+       this page shows) and every tap in it ends in this page's own pickFloor / pickUnit. Matches are grouped by
+       floor (Eliwah's line page has no building step); the floor cards, the plan and the rows follow the search. */
+    var search = { active: false }, fdRows = {};
+    var finder = window.MM && MM.finder && window.ELI_FINDER && ids.length ? MM.finder({
+      project: p,
+      useWord: use[1],
+      filters: l.filters,
+      groupWords: ['1 floor', '{n} floors'],
+      nameOf: function (k) { return book.plans[k] ? book.plans[k].name : k; },
+      place: function (u, short) { var pl = book.plans[u.building]; return (pl ? pl.name : '') + (short ? '' : ' · ' + u.code); },
+      onSearch: function (c, key, found) { if (window.MM && MM.auth && MM.auth.logSearch) MM.auth.logSearch({ key: l.id + '|' + key, project: p.id, line: l.id, criteria: c, found: found }); }
+    }) : null;
+    if (finder) s.appendChild(finder.node);
 
     var cur = { f: null, u: null };
     s._cur = cur;
@@ -649,6 +582,7 @@
       /* a strip opens on its middle (measured once it is on the page) */
       if (swipeable()) draw.scrollLeft = (draw.scrollWidth - draw.clientWidth) / 2;
       said.textContent = (swipeable() ? 'Swipe the plan sideways. ' : '') + 'Drawing: ' + who + ', ' + pl.name.replace(/^([A-Z][a-z])/, function (x) { return x.toLowerCase(); }) + ' plan.';
+      paintSearch();   /* build 19: the plan and the rows follow Find a unit */
       if (scroll) go(s2.node);
       keep();
     }
@@ -855,6 +789,36 @@
       if (w.zi) { zoom(w.zi); draw.scrollLeft = w.sl; draw.scrollTop = w.st; }
       lineReady();
     };
+    /* BUILD 19: Find a unit, wired (Main Marks js/lineflow.js: onChange, onPickBuilding, onShowUnit) */
+    function fdMatch(code) { var r = fdRows[code]; return !search.active || !!(r && search.match && search.match(r)); }
+    function paintSearch() {
+      if (!finder) return;
+      [].forEach.call(grid.children, function (c) {
+        var id = c.getAttribute('data-floor'), n = search.active ? (search.byBuilding[id] || 0) : 0;
+        c.classList.toggle('is-fd-out', search.active && !n);
+        var b = c.querySelector('.q-fdn');
+        if (search.active && n) { if (!b) { b = el('span', 'q-fdn'); c.appendChild(b); } b.textContent = n === 1 ? '1 match' : n + ' matches'; }
+        else if (b) b.remove();
+      });
+      Object.keys(shapes).forEach(function (k) { shapes[k].forEach(function (g) { g.classList.toggle('is-fd-out', !fdMatch(k)); g.classList.toggle('is-best', search.active && search.best === k); }); });
+      [].forEach.call(rows.querySelectorAll('.q-unit'), function (r) { var k = r.getAttribute('data-code'); r.hidden = !fdMatch(k); r.classList.toggle('is-best', search.active && search.best === k); });
+    }
+    if (finder) {
+      var fdList = ELI_FINDER.units(book, ids, sellable, priceOf, use[0]);
+      fdList.forEach(function (x) { fdRows[x.code] = x; });
+      finder.onChange(function (out) { search = out; paintSearch(); });
+      finder.onPickBuilding(function (id) { if (book.plans[id]) pickFloor(id, true); });
+      finder.onShowUnit(function (x, planId) {
+        if (!x || !x.sellable || !book.plans[x.building]) return;   /* fail closed: only a sellable unit is opened */
+        /* the unit opens on the plan the finder found it fits (Main Marks: planId = plan): the card reads the plan kept
+           for this project (js/offer.js), so the search and the offer show the same plan and the same figures */
+        if (planId) { try { localStorage.setItem('eliwah.plan.' + p.id, planId); } catch (e) { /* the card keeps its own */ } }
+        pickFloor(x.building, false);
+        var u = book.plans[x.building].units.filter(function (y) { return y.code === x.code; })[0];
+        if (u && sellable(u)) { pickUnit(u, false); go(s3.node); }
+      });
+      finder.setUnits(fdList);
+    }
     s.appendChild(N.footer());
     return s;
   }

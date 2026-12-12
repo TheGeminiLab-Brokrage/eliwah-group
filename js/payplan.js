@@ -13,7 +13,8 @@
      5 Nov 2026): 10% of the LIST price (before any discount), ONE payment one year before delivery: month 24 for
      East Hub · EMC (delivery 3 years), month 30 for 99 Mall · 9MC (delivery 3.5 years). It is not part of the plan:
      it stays out of the rows, the plan total and the incentive, and is added on top in "Total payable". Project config
-     maintenance: { pct, month }; a project without it (Key, Circle: no figure from Eliwah) shows none.
+     maintenance: { pct, month }; Key Mall and Circle Mall the same as East Hub (his word, 12 Dec 2026: 10%, delivery 3 years,
+     paid 1 year before = month 24). A project without it shows none.
    Amounts are whole pounds; the last instalment takes the rounding, so the parts always add up.
    With no price (price null) the same schedule comes out in percent of the price.
    ------------------------------------------------------------------ */

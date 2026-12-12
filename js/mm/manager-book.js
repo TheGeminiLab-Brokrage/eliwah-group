@@ -51,6 +51,21 @@
   var WHY = ['Client withdrew', 'Payment not made', 'Moved to another unit', 'Other'];
   /* ELIWAH (build 13): Eliwah's lines in place of Main Marks' (js/eliwah-units.js PRODUCT) */
   var PRODUCTS = ['Shops', 'Clinics', 'Offices', 'Service apartments'];
+  /* ELIWAH BUILD 19 (his ask, 12 Dec 2026: "in the meeting section we should have the user able to select the project
+     ... as there is multiple projects then he can select the type"): each project with the unit types it really has,
+     from its own lines (js/eliwah-units.js PRODUCT). The store keeps the project on every entry (db/apply-09.js). */
+  function projectList() {
+    /* Eliwah's own settings: my.html and manager.html swap CONFIG for Main Marks' shape (js/mm-config.js) and keep
+       Eliwah's as ELI_CONFIG */
+    var E = root.ELI_CONFIG || (typeof CONFIG !== 'undefined' ? CONFIG : {});
+    var list = E.projects || [], P = (root.ELI && root.ELI.PRODUCT) || {};
+    return list.map(function (p) {
+      var types = [];
+      (p.lines || []).forEach(function (l) { var x = P[l.id] || l.name; if (x && types.indexOf(x) < 0) types.push(x); });
+      return { id: p.id, name: p.name, products: types.length ? types : PRODUCTS.slice() };
+    });
+  }
+  function projectName(id) { var p = projectList().filter(function (x) { return x.id === id; })[0]; return p ? p.name : ''; }
 
   /* the sheet's Type and Floor -> the product a salesperson would name */
   function productOf(u) {
@@ -278,7 +293,7 @@
     function keep(r) { r.id = 'r' + Date.now() + '-' + (kept++); var e = apply(r); if (e) { stored.push(r); writeStore(stored); } return e; }
     book = {
       demo: true, span: SPAN, today: today, now: now,
-      manager: T.manager, team: team, companies: companies, products: PRODUCTS, why: WHY,
+      manager: T.manager, team: team, companies: companies, products: PRODUCTS, projects: projectList(), projectName: projectName, why: WHY,
       events: function () { return events; },
       dateOf: dateOf, agoOf: agoOf, iso: iso, fromIso: fromIso,
       unit: function (code) { return byCode[String(code || '').trim().toUpperCase()] || null; },
@@ -472,6 +487,8 @@
         if (e.n > 1 && r.last_channel) e.lc = r.last_channel;
         if (e.n > 1 && r.last_sent) { var last = cairo(r.last_sent); if (last && last.day === r.on_date) e.lt = last.min; }
       }
+      /* ELIWAH build 19: the project the entry is about ('moray' = the store's default, said nothing) */
+      if (r.project && r.project !== 'moray') e.pj = r.project;
       if (r.unit_code) { e.u = r.unit_code; e.area = r.area === null ? null : Number(r.area); }
       /* ELIWAH 12 Dec 2026: several units offered as one are saved with no single unit (js/offer.js sent()),
          and My activity / Team Pulse showed only "Offices". The offer key holds every code: show them all. */
@@ -530,7 +547,7 @@
       manyTeams: !!adm && !(adm.teams && adm.teams.length === 1),
       teamOf: function (i) { var p = team[i] && people[team[i].id], k; if (!p) return null; if (p.team_id) return p.team_id; k = (got.teams || []).filter(function (x) { return x.manager_id === p.id; })[0]; return k ? k.id : null; },
       before: function (i) { var b = got.before && got.before[ids[i]]; return b === undefined ? null : b; },
-      manager: manager, team: team, companies: companies, products: PRODUCTS, why: WHY,
+      manager: manager, team: team, companies: companies, products: PRODUCTS, projects: projectList(), projectName: projectName, why: WHY,
       events: function () { return events.concat(follow); },
       dateOf: dateOf, agoOf: agoOf, iso: iso, fromIso: fromIso,
       unit: function (code) { return byCode[String(code || '').trim().toUpperCase()] || null; },
@@ -554,6 +571,8 @@
           /* a manager's entry is for the person he chose. Not on a contract made from a reservation: it
              keeps that reservation's names, whoever they are. A sales agent's entry is always his own. */
           p_of: r.of || null, p_for: lead && !r.of && team[r.m] && team[r.m].id !== me.id ? team[r.m].id : null,
+          /* ELIWAH build 19: a deal's project is its unit's; a meeting's is the one chosen */
+          p_project: u && u.project ? u.project : (r.pj || null),
           p_client_ref: 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
         };
         /* build 141: a contract carries the plan it was signed on, and the store refuses one without

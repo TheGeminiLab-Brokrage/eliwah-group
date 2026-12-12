@@ -420,7 +420,9 @@
          broadcast on it; left out when the page did not say, and then nothing is joined. */
       p_offer_key: o.key ? String(o.key).slice(0, 200) : undefined,
       /* build 221: each unit's type, building, floor, size and price as they are now (js/lineflow.js offerFacts) */
-      p_units: o.units && o.units.length ? o.units : undefined });
+      p_units: o.units && o.units.length ? o.units : undefined,
+      /* ELIWAH build 19: the project the offer is from (db/apply-09.js); left out when the page did not say */
+      p_project: o.project ? String(o.project).slice(0, 40) : undefined });
     setQueued(q.slice(-200));
     if (!hold) flushOffers();
     return ref;

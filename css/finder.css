@@ -1,0 +1,198 @@
+/* ------------------------------------------------------------------
+   ELIWAH BUILD 19: "Find a unit", Main Marks' own styles (mainmarks-app css/styles.css, the .fd rules), worn in
+   Eliwah's CI the way css/mm.css wears the rest: Main Marks orange -> Eliwah lime var(--mm-accent), black text on
+   orange or white -> Eliwah navy var(--mm-on-accent), white -> var(--mm-white). The best fit keeps its own green.
+   ------------------------------------------------------------------ */
+:root { --q-best: #34d399; }
+.fd {
+  margin: 4px 0 6px; border-radius: 14px;
+  background: var(--q-glass); border: 1px solid var(--q-edge);
+}
+.fd.is-open { border-color: var(--q-edge-hi); }
+.fd-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 7px 8px 7px 7px; }
+.fd-toggle {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--mm-white); cursor: pointer;
+  padding: 7px 12px 7px 11px; min-height: 38px; border-radius: 10px;
+  background: rgba(255, 255, 255, .08); border: 1px solid var(--q-edge);
+}
+.fd-toggle:hover { background: var(--q-glass-hi); border-color: var(--q-edge-hi); }
+.fd-toggle:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.fd-chev { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
+.fd-toggle[aria-expanded="true"] .fd-chev { transform: translateY(2px) rotate(-135deg); }
+.fd-summary { margin: 0; flex: 1 1 200px; min-width: 0; font-size: 13px; line-height: 1.4;
+  display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.fd-summary[hidden] { display: none; }
+.fd-what { color: var(--mm-white); font-weight: 500; }
+.fd-found { color: var(--q-accent-soft); font-weight: 700; }
+.fd-found.is-none { color: var(--q-dim); }
+.fd-clear { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--q-dim);
+  background: transparent; border: 0; padding: 8px 6px; cursor: pointer; margin-left: auto; text-decoration: underline; }
+.fd-clear[hidden] { display: none; }
+
+.fd-body { padding: 2px 14px 14px; border-top: 1px solid var(--q-edge); }
+.fd-body[hidden] { display: none; }
+.fd-modes { display: inline-flex; gap: 4px; padding: 4px; margin: 12px 0;
+  border: 1px solid var(--q-edge); border-radius: 999px; background: rgba(0, 0, 0, .35); }
+.fd-mode { font: inherit; font-size: 13px; font-weight: 600; color: var(--q-dim); cursor: pointer;
+  background: transparent; border: 0; padding: 8px 15px; border-radius: 999px; }
+.fd-mode[aria-selected="true"] { background: var(--mm-white); color: var(--mm-on-accent); }
+.fd-mode:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.fd-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.fd-pane[hidden] { display: none; }
+.fd-shared { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--q-edge); }
+.fd-shared:empty { display: none; }
+.fd-wait, .fd-none { margin: 0; font-size: 12.5px; color: var(--q-faint); }
+.fd-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; }
+.fd-label { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--q-faint); }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fd-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--mm-white); cursor: pointer;
+  padding: 6px 12px; min-height: 34px; border-radius: 999px;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--q-edge);
+}
+.fd-chip:hover { border-color: var(--q-edge-hi); }
+.fd-chip:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.fd-chip[aria-pressed="true"] { background: var(--mm-accent); border-color: var(--mm-accent); color: var(--mm-on-accent); font-weight: 700; }
+/* in the project, nothing of it on sale today (build 112) */
+.fd-chip:disabled { opacity: .34; border-style: dashed; cursor: default; }
+.fd-chip:disabled:hover { border-color: var(--q-edge); }
+.fd-chev-sm { width: 6px; height: 6px; margin-top: -3px; }
+.fd-floor-btn.is-open .fd-chev-sm { transform: translateY(2px) rotate(-135deg); }
+.fd-floor-menu { display: grid; gap: 10px; justify-items: start; padding: 12px;
+  border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid var(--q-edge); }
+.fd-floor-menu[hidden] { display: none; }
+
+.fd-amount { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 4px 10px; }
+.fd-amount-in { display: flex; align-items: center; gap: 8px; max-width: 340px; min-width: 0;
+  padding: 0 12px; min-height: 46px; border-radius: 10px; background: #121215; border: 1px solid var(--q-edge); }
+.fd-amount-in:focus-within { border-color: var(--q-edge-hi); }
+.fd-cur { font-size: 11.5px; letter-spacing: .06em; color: var(--q-faint); white-space: nowrap; }
+/* 16 px: anything smaller makes iPhone Safari zoom the page on focus */
+.fd-amount-in input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--mm-white);
+  background: transparent; border: 0; outline: none; padding: 10px 0; }
+.fd-amount-read { grid-column: 2; font-size: 12px; color: var(--q-dim); min-height: 1.2em; }
+
+/* the shortcut with nothing asked: Cheapest available (the answers are .fd-opt, build 76) */
+.fd-pick { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px;
+  box-sizing: border-box; width: 100%; max-width: 520px; margin-top: 4px; text-align: start; cursor: pointer;
+  font: inherit; color: var(--mm-white); padding: 11px 14px; border-radius: 12px;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--q-edge-hi); }
+.fd-pick[hidden] { display: none; }
+.fd-pick:hover, .fd-pick:focus-visible { background: var(--q-glass-hi); outline: none; border-color: var(--mm-white); }
+.fd-pk { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--q-accent-soft); }
+.fd-pv { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.fd-pw { flex: 1 1 100%; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--q-dim); }
+.fd-pick.is-pinned { border-color: var(--q-best); background: rgba(52, 211, 153, .1); }
+.fd-pick.is-pinned .fd-pk { color: var(--q-best); }
+
+.fd-result { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--q-edge); }
+.fd-result[hidden] { display: none; }
+.fd-count { margin: 0 0 8px; font-size: 13px; color: var(--q-dim); }
+.fd-buildings { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-bld { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--mm-white); cursor: pointer; padding: 5px 6px 5px 12px; min-height: 34px; border-radius: 999px;
+  background: rgba(137, 207, 240, .10); border: 1px solid rgba(137, 207, 240, .45); }
+.fd-bld:hover, .fd-bld:focus-visible { background: rgba(137, 207, 240, .2); outline: none; }
+.fd-bc { min-width: 22px; padding: 2px 7px; border-radius: 999px; text-align: center;
+  font-size: 11.5px; font-weight: 700; background: var(--mm-white); color: var(--mm-on-accent); }
+.fd-more { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--q-dim); cursor: pointer;
+  background: transparent; border: 1px dashed var(--q-edge-hi); border-radius: 999px; padding: 6px 12px; }
+.fd-unlock { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--q-dim); }
+.fd-unlock p { margin: 6px 0 0; }
+.fd-apply { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--mm-on-accent); cursor: pointer;
+  background: var(--mm-white); border: 0; border-radius: 8px; padding: 5px 11px; margin-left: 4px; }
+
+@media (max-width: 620px) {
+  .fd-row, .fd-amount { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .fd-amount-read { grid-column: 1; }
+  .fd-body { padding: 2px 12px 12px; }
+  .fd-summary { flex-basis: 100%; order: 3; padding: 0 4px 2px; }
+}
+.q-none[hidden], .q-bbar[hidden], .fd[hidden] { display: none; }
+.fd-opts { margin-bottom: 12px; }
+.fd-opts-h { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--mm-white); }
+.fd-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline;
+  box-sizing: border-box; width: 100%; max-width: 520px; margin-top: 6px; text-align: start; cursor: pointer;
+  font: inherit; color: var(--mm-white); padding: 10px 13px; border-radius: 12px;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--q-edge); }
+.fd-opt:hover, .fd-opt:focus-visible { background: var(--q-glass-hi); outline: none; border-color: var(--q-edge-hi); }
+.fd-opt.is-best { background: rgba(52, 211, 153, .12); border: 1.5px solid var(--q-best); box-shadow: 0 0 0 4px rgba(52, 211, 153, .12); }
+.fd-otag { grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; padding: 2px 9px; border-radius: 10px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #04130d; background: var(--q-best); }
+/* the two side cards beside the best fit (build 94): Best value, Stretch.
+   Plain cards with an outlined tag: green stays the best fit's alone. */
+.fd-otag.is-side { color: var(--mm-white); background: transparent; border: 1px solid var(--q-edge-hi); }
+.fd-opt.is-side.is-over { border-style: dashed; }
+/* build 96: "Send these options". It LOOKS like the app's send button (.q-cta) but is not one:
+   the demo playback and the checks find the offer's own button by that class. */
+.fd-send { display: block; box-sizing: border-box; width: 100%; max-width: 520px; margin-top: 10px;
+  font: inherit; font-size: 15px; font-weight: 700; color: var(--mm-on-accent); cursor: pointer;
+  background: var(--mm-accent); border: 0; border-radius: 12px; padding: 13px 20px; min-height: 48px; }
+.fd-send:focus-visible { outline: 2px solid var(--mm-white); outline-offset: 2px; }
+.fd-ogo { grid-column: 1 / -1; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--q-best); }
+.fd-ogo::after { content: " →"; }
+.fd-seemore { font: inherit; font-size: 13px; font-weight: 600; color: var(--mm-white); cursor: pointer; margin-top: 8px;
+  padding: 9px 14px; border-radius: 18px; background: transparent; border: 1px solid var(--q-edge-hi); }
+.fd-seemore:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+.fd-others { margin-top: 6px; }
+.fd-others .fd-opts-h { margin-top: 10px; font-weight: 500; color: var(--q-dim); }
+.fd-o1 { min-width: 0; font-size: 13px; color: var(--q-dim); }
+.fd-o1 b { color: var(--mm-white); font-size: 14px; }
+.fd-op { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.fd-o2 { grid-column: 1 / -1; font-size: 12px; color: rgb(126, 200, 255); }
+.fd-opt.is-best .fd-o2 { color: var(--q-best); font-weight: 600; }
+.fd-o3 { grid-column: 1 / -1; font-size: 13px; font-weight: 600; }
+.fd-o4 { grid-column: 1 / -1; font-size: 11.5px; color: var(--q-faint); }
+
+.q-ufit { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.35; color: rgb(126, 200, 255); }
+.q-ufit.is-best { color: var(--q-best); font-weight: 600; }
+.q-unit.is-best:not(.is-on) { border-color: var(--q-best); background: rgba(52, 211, 153, .07); }
+
+/* the best fit: green, glowing, on top of everything else on the drawing */
+.q-u.is-best { fill: rgba(52, 211, 153, .38); stroke: var(--q-best); stroke-width: 2.6; animation: qBest 2s ease-in-out infinite; }
+.q-u.is-best.is-on { stroke: var(--mm-accent); stroke-width: 3; }                /* chosen AND best: green inside, orange edge */
+.q-u-glow { fill: none; stroke: var(--q-best); stroke-width: 7; pointer-events: none; animation: qGlow 2s ease-in-out infinite; }
+@keyframes qBest { 50% { fill: rgba(52, 211, 153, .18); } }
+@keyframes qGlow { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .q-u.is-best, .q-u-glow { animation: none; } }
+/* its building on the picture: the roof and the count in the same green */
+.lp-roof.is-best:not(.is-on) { stroke: var(--q-best); fill: rgba(52, 211, 153, .3); stroke-opacity: 1; animation: lpBest 2s ease-in-out infinite; }
+@keyframes lpBest { 0%, 100% { fill: rgba(52, 211, 153, .42); } 50% { fill: rgba(52, 211, 153, .14); } }
+@media (prefers-reduced-motion: reduce) { .lp-roof.is-best:not(.is-on) { animation: none; } }
+.lp-roof.is-best.is-on { stroke: var(--q-best); }
+.lp-roof-glow.is-best { stroke: var(--q-best); }
+.q-badge.is-best { background: var(--q-best); color: #04130d; border-color: var(--q-best); }
+
+/* build 75 — "Show other options": the rest that fit, in violet, steady
+   (no pulse), so the green best fit still leads. Off = they look like any
+   other tappable unit. */
+/* light inside, so the unit number printed on the drawing stays readable */
+.q-u-glow.is-alt { stroke: #a77bff; stroke-width: 3; animation: none; opacity: .6; }
+.q-ulayer:not(.show-alt) .q-u-glow.is-alt { display: none; }
+.q-ulayer.show-alt .q-u.is-alt { fill: rgba(167, 123, 255, .14); stroke: #9a6bff; stroke-width: 2.2; }
+.q-ulayer.show-alt .q-u.is-alt.is-on { fill: rgba(167, 123, 255, .2); stroke: var(--mm-accent); stroke-width: 3; }
+.q-altbtn { font: inherit; font-size: 13px; font-weight: 600; color: var(--q-alt); cursor: pointer; margin-top: 10px;
+  padding: 9px 14px; border-radius: 18px; background: transparent; border: 1px solid rgba(196, 165, 255, .55); }
+.q-altbtn[aria-pressed="true"] { color: #140a24; background: var(--q-alt); border-color: var(--q-alt); }
+.q-altbtn:focus-visible { outline: 2px solid var(--mm-accent); outline-offset: 2px; }
+
+/* =====================================================================
+   BUILD 76 — one answer, in both tabs of Find a unit
+   Best fit, Cheapest match or Closest — over budget: the same green card,
+   and the same green on its building, its floor card, its row and the
+   drawing. The over-budget answer keeps the green (it IS the answer)
+   with a dashed edge, so it never reads as a fit.
+   ===================================================================== */
+.fd-opt.is-best.is-over { border-style: dashed; box-shadow: none; background: rgba(52, 211, 153, .06); }
+
+/* ---- ELIWAH BUILD 19: the line page follows Find a unit (Main Marks: the roofs, floor cards and units follow it) ----
+   A floor with no match dims (it still opens); a unit that does not match dims on the plan and leaves the rows;
+   the best fit glows in its own green; each floor card says how many match. */
+.q-card.is-fd-out { opacity: .38; }
+.q-fdn { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 999px; font: 700 11px/1.4 var(--mm-font); letter-spacing: .04em; color: var(--mm-on-accent); background: var(--mm-accent); }
+.q-u.is-fd-out { opacity: .14; }
+.q-u.is-best { fill: rgba(52, 211, 153, .45) !important; stroke: var(--q-best) !important; }
+.q-unit.is-best { box-shadow: inset 3px 0 0 var(--q-best); }

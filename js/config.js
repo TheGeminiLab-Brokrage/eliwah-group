@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 18,
+  build: 19,
 
   brand: {
     name: 'Eliwah Group',
@@ -279,6 +279,9 @@ var CONFIG = {
         lines: { commercial: ['تجاري', 'محلات · مطاعم وكافيهات'], medical: ['طبي', 'عيادات'], admin: ['إداري', 'مكاتب'], apartments: ['شقق فندقية', 'سكني'] } },
       location: 'img/loc-capital.jpg',
       plans: 'capital',
+      /* his word, 12 Dec 2026: "the maintenance for key and circle and like any other project is 10% and the delivery
+         for key and circle is 3 years and the maintenance is paid 1 year before delivery" */
+      maintenance: { pct: 10, month: 24 },
       name: 'Key Mall',
       /* 9 Dec 2026, his word: "key mall is the one to be coming soon as it is not yet traced" (handoff to sales on 10 Dec).
          Shown dimmed, never opened (project.js sends a soon project back to the list). Remove to open it. */
@@ -366,6 +369,8 @@ var CONFIG = {
         lines: { commercial: ['تجاري', 'محلات · مطاعم وكافيهات'], medical: ['طبي', 'عيادات'], admin: ['إداري', 'مكاتب'] } },
       location: 'img/loc-capital.jpg',
       plans: 'capital',
+      /* his word, 12 Dec 2026: 10% maintenance, delivery in 3 years, paid 1 year before delivery */
+      maintenance: { pct: 10, month: 24 },
       name: 'Circle Mall',
       logo: 'img/circle-logo.svg',
       place: 'New Capital',
