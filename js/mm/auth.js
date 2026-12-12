@@ -811,6 +811,8 @@
     logSearch: logSearch,
     wrongNames: wrongNames,
     mayPropose: mayPropose,
+    /* ELIWAH 12 Dec 2026: one call to a store function with the signed-in pass (the live lists, js/live-lists.js) */
+    rpc: function (name, body) { return call('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }); },
     offerLeaving: offerLeaving,
     offerLeft: offerLeft,
     offerNotSent: offerNotSent,

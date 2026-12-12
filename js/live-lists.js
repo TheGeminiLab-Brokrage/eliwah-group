@@ -18,7 +18,34 @@
     if (f !== '' || row.length) { row.push(f); rows.push(row); }
     return rows;
   }
+  /* 12 Dec 2026, his word: "make sure this would never happen. You should be able to read the inventory live with no
+     problem". THE STORE READS EVERY LIST EVERY 2 MINUTES (db/apply-10.js: on the server, no CORS, Google's redirects
+     followed, only a copy that IS that list is kept). The page asks the store once for every copy (eli_live_lists(),
+     staff only). A copy younger than FRESH is the live list: no call to Google at all. Older: Google directly, as
+     before; if Google fails too, the store's copy if it is less than a day old; only then the saved list and the
+     warning. */
+  var FRESH = 600, STALE_OK = 86400, storeP = null;
+  function parseBody(text) { return /^\s*\{/.test(text) ? JSON.parse(text) : { sheets: { list: csvRows(text) } }; }
+  function storeCopies() {
+    if (storeP) return storeP;
+    var A = window.MM && MM.auth;
+    if (!A || !A.rpc || !(A.real && A.real())) return (storeP = Promise.resolve({}));
+    storeP = new Promise(function (ok) {
+      var t = setTimeout(function () { ok({}); }, 5000);   /* the store slow: carry on with Google */
+      A.rpc('eli_live_lists', {}).then(function (r) { clearTimeout(t); ok(r && r.status === 200 && r.body && typeof r.body === 'object' ? r.body : {}); },
+        function () { clearTimeout(t); ok({}); });
+    });
+    return storeP;
+  }
   function fetchList(urls, i) {
+    return storeCopies().then(function (map) {
+      var copy = function (maxAge) { for (var k = 0; k < urls.length; k++) { var c = map[urls[k]]; if (c && c.body && c.age_s <= maxAge) return parseBody(c.body); } return null; };
+      var fresh = copy(FRESH);
+      if (fresh) return fresh;
+      return netList(urls, i || 0).catch(function (e) { var old = copy(STALE_OK); if (old) return old; throw e; });
+    });
+  }
+  function netList(urls, i) {
     var ctl = window.AbortController ? new AbortController() : null;
     var t = setTimeout(function () { if (ctl) ctl.abort(); }, urls.length > 1 ? 8000 : 12000);
     return fetch(urls[i], ctl ? { signal: ctl.signal } : {}).then(function (r) {
@@ -29,7 +56,7 @@
       return /^\s*\{/.test(text) ? JSON.parse(text) : { sheets: { list: csvRows(text) } };
     }).catch(function (e) {
       clearTimeout(t);
-      if (i + 1 < urls.length) return fetchList(urls, i + 1);
+      if (i + 1 < urls.length) return netList(urls, i + 1);
       throw e;
     });
   }
@@ -93,5 +120,5 @@
     });
     return Promise.all(jobs).then(function (r) { book.fresh = r.length ? r.every(Boolean) : false; return book.fresh; });
   }
-  root.ELI_LIVE = { readLive: readLive, csvRows: csvRows, rowsMap: rowsMap, money: money };
+  root.ELI_LIVE = { readLive: readLive, csvRows: csvRows, rowsMap: rowsMap, money: money, storeCopies: storeCopies };
 }(window));
