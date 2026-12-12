@@ -203,6 +203,15 @@
   rest();
   fit();
 
+  /* build 22 (his word, 12 Dec 2026: the whole render, and the render IS the picture space: no blur, no bars, no crop):
+     the frame is 6:5, the shape of his project renders; a render of another shape gets a frame of its own shape, so it
+     always fills its frame whole */
+  function shotFit(box, im) {
+    function fit() { if (im.naturalWidth && im.naturalHeight) box.style.aspectRatio = im.naturalWidth + ' / ' + im.naturalHeight; }
+    im.addEventListener('load', fit);
+    fit();
+  }
+
   /* ---- a card ------------------------------------------------------- */
   var busy = false;
   function card(p) {
@@ -222,7 +231,8 @@
     im.src = p.card; im.alt = p.name + ', ' + p.place;
     if (im.complete && im.naturalWidth) im.classList.add('is-in');
     pic.appendChild(im);
-    pic.appendChild(el('span', 'c-kind', p.kind));
+    shotFit(pic, im);
+    pic.appendChild(el('span', 'c-kind', p.cardKind || p.kind));
     a.appendChild(pic);
 
     var side = el('div', 'c-side');
@@ -237,8 +247,10 @@
     place.appendChild(el('span', 'c-dot'));
     place.appendChild(el('span', null, [p.place, p.where].join(' · ')));
     meta.appendChild(place);
+    /* build 22 (his brief): Main Marks' card, a short description first, then the few details chosen for the card */
+    if (p.blurb) meta.appendChild(el('p', 'c-blurb', p.blurb));
     var dl = el('dl', 'c-facts');
-    p.facts.slice(0, 4).forEach(function (f) {
+    (p.cardFacts || p.facts).slice(0, 4).forEach(function (f) {
       var w = el('div');
       w.appendChild(el('dt', null, f.k));
       w.appendChild(el('dd', null, f.v));
@@ -274,7 +286,8 @@
     im.src = p.card; im.alt = p.name + ', ' + p.place;
     if (im.complete && im.naturalWidth) im.classList.add('is-in');
     pic.appendChild(im);
-    pic.appendChild(el('span', 'c-kind', 'Coming soon'));
+    shotFit(pic, im);
+    pic.appendChild(el('span', 'c-kind', p.cardKind || 'Coming soon'));   /* build 22: his type word; Coming soon stays at the foot */
     d.appendChild(pic);
     var side = el('div', 'c-side');
     var band = el('div', 'c-band');
@@ -288,6 +301,7 @@
     place.appendChild(el('span', 'c-dot'));
     place.appendChild(el('span', null, [p.place, p.where].join(' · ')));
     meta.appendChild(place);
+    if (p.blurb) meta.appendChild(el('p', 'c-blurb', p.blurb));
     meta.appendChild(el('div', 'c-go c-go-soon', 'Coming soon'));
     side.appendChild(meta);
     d.appendChild(side);

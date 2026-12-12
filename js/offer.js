@@ -632,7 +632,7 @@
     var F = AR ? '"IBM Plex Sans Arabic", "Montserrat", "Segoe UI", Arial, sans-serif' : '"Montserrat", "Segoe UI", Arial, sans-serif';
     var fontsReady = document.fonts && document.fonts.load ? Promise.all(['600 100px Montserrat', '500 30px Montserrat', '700 22px Montserrat', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
       .map(function (f) { return document.fonts.load(f, AR ? 'عيادة' : 'A'); })).catch(function () {}) : Promise.resolve();
-    return Promise.all([loadImage(raster(p.logo)), loadImage(fl.img), loadImage(p.card), fontsReady]).then(function (g) {
+    return Promise.all([loadImage(raster(p.logo)), loadImage(fl.img), loadImage(p.offerPic || p.card), fontsReady]).then(function (g) {
       var logo = g[0], plan = g[1], render = g[2];
       var W = 1200, PAD = 56, IW = W - 2 * PAD;
       var DW = IW, DH = Math.round(DW * fl.h / fl.w);
@@ -869,7 +869,7 @@
     var ctx = c.ctx, p = ctx.p, l = ctx.l, fl = ctx.pl;
     var linePic = 'img/line-' + p.id + '-' + l.id + '.jpg';
     return script('vendor/jspdf.umd.min.js').then(function () {
-      return Promise.all([fonts(lang), photo(linePic).catch(function () { return photo(p.card); }), photo(p.card), p.location ? photo(p.location, 1080) : Promise.resolve(null),
+      return Promise.all([fonts(lang), photo(linePic).catch(function () { return photo(p.offerPic || p.card); }), photo(p.offerPic || p.card), p.location ? photo(p.location, 1080) : Promise.resolve(null),
         photo(fl.img, 2200), logoPng(p.logo), logoPng(p.logo, NAVY), logoPng('img/brand-logo.svg'), logoPng('img/brand-logo.svg', NAVY)]);
     }).then(function (g) {
       var doc = draw({ jsPDF: root.jspdf.jsPDF, fonts: g[0], lang: lang, arabic: ELI.arabic,

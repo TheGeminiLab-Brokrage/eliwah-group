@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 21,
+  build: 22,
 
   brand: {
     name: 'Eliwah Group',
@@ -146,7 +146,19 @@ var CONFIG = {
       place: 'New Capital',
       where: 'MU23 · Plot N1',
       kind: 'Two towers',
+      /* build 22 (his brief, 12 Dec 2026): the projects card = Main Marks' card: its type word on the picture, a short
+         description, then a few details. The picture is his render, shown whole (never cropped or zoomed); the offer
+         PDF keeps its wide picture (offerPic) */
+      cardKind: 'Mixed-use tower',
+      blurb: 'Two towers on shared shopping floors: 99 Mall for offices, 9MC for clinics, around a 4,000 m² plaza.',
+      cardFacts: [
+        { k: 'Uses', v: 'Shops · clinics · offices' },
+        { k: 'Building', v: 'Ground + 9 floors' },
+        { k: 'Spaces', v: 'From 22 m²' },
+        { k: 'Plaza', v: '4,000 m²' }
+      ],
       card: 'img/n99-card.jpg',
+      offerPic: 'img/n99-offer.jpg',
       /* ground: the Night page colour (build 4). The card's logo grows on it and the
          project page arrives on it, so the hand-over has no colour step (build 3's
          #1B1A1A grey did). 'place' groups the projects page's tabs. */
@@ -160,9 +172,11 @@ var CONFIG = {
       factsSource: 'Eliwah Group company profile (99 Mall and 9MC pages); 99 Mall fact sheet p.8.',
       planStep: 'Choose a floor',
       stage: {
+        /* build 22 (his word, 12 Dec 2026): his render 99 Mall (11) is the card and stays on the project page, whole.
+           Lights are off for 99 Mall (lights: false), so the outlines below (drawn on the old 1280 x 1065 picture) are never shown */
         img: 'img/n99-stage.jpg',
-        w: 1280, h: 1065,
-        view: [70, 205, 1000, 715],
+        w: 1200, h: 1000,
+        view: [0, 0, 1200, 1000],
         order: ['pod', 'mc', 'med', 'admin'],
         parts: {
           pod: [[118, 698], [438, 680], [438, 735], [716, 735], [716, 705], [870, 705], [1000, 740], [1000, 890], [118, 905]],
@@ -223,7 +237,16 @@ var CONFIG = {
       place: 'New Cairo',
       where: 'El Yasmeen',
       kind: 'Mall and medical center',
+      cardKind: 'Medical building',
+      blurb: 'East Hub Mall below and the EMC medical center above, in one building in El Yasmeen.',
+      cardFacts: [
+        { k: 'Uses', v: 'Shops · clinics' },
+        { k: 'Building', v: 'Lower ground + ground + 3' },
+        { k: 'Spaces', v: 'From 20 m²' },
+        { k: 'Access', v: '5 min from Rehab City' }
+      ],
       card: 'img/east-card.jpg',
+      offerPic: 'img/east-offer.jpg',
       ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
       facts: [
         { k: 'Structure', v: 'Lower ground + ground + 3 floors + parking' },
@@ -234,8 +257,9 @@ var CONFIG = {
       planStep: 'Choose a floor',
       stage: {
         img: 'img/east-stage.jpg',
-        w: 1280, h: 1053,
-        view: [100, 150, 1080, 560],
+        /* build 22 (his brief: the same image stays, never cropped or zoomed; corner logos removed by him in Nano): the whole render (was [100, 150, 1080, 560]) */
+        w: 1120, h: 920,
+        view: [0, 0, 1120, 920],
         order: ['cl', 'cr', 'ml', 'mr'],
         parts: {
           cl: [[130, 395], [300, 398], [478, 402], [478, 640], [300, 645], [160, 640], [130, 600]],
@@ -290,6 +314,8 @@ var CONFIG = {
       place: 'New Capital',
       where: 'MU23 · Plot G13',
       kind: 'Mixed-use',
+      cardKind: 'Mixed-use',
+      blurb: 'Shops, clinics, offices and serviced apartments in one building on plot G13.',
       card: 'img/key-card.jpg',
       ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
       facts: [
@@ -376,7 +402,16 @@ var CONFIG = {
       place: 'New Capital',
       where: 'MU23 · Plot H4',
       kind: 'Mixed-use',
+      cardKind: 'Mixed-use',
+      blurb: 'Shops, clinics and offices in one round tower, looking onto the Iconic Tower from the 4th floor up.',
+      cardFacts: [
+        { k: 'Uses', v: 'Shops · clinics · offices' },
+        { k: 'Building', v: 'Ground + 9 floors' },
+        { k: 'Spaces', v: 'From 13 m²' },
+        { k: 'Project area', v: '2,936 m²' }
+      ],
       card: 'img/circle-card.jpg',
+      offerPic: 'img/circle-offer.jpg',
       ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
       facts: [
         { k: 'Structure', v: 'Ground + 9 floors + 3 parking levels' },
@@ -388,7 +423,8 @@ var CONFIG = {
       stage: {
         img: 'img/circle-stage.jpg',
         w: 1080, h: 1080,
-        view: [110, 218, 880, 800],
+        /* build 22 (his brief): the whole render, not zoomed in (was [110, 218, 880, 800]) */
+        view: [0, 0, 1080, 1080],
         order: ['com', 'med', 'admin'],
         /* build 8 (22 Nov 2026): traced by Muhanad in the curves tracer (scripts/make-key-tracer.js circle):
            Commercial = the stone base, Medical = the first glass floor of the drum, Administrative = the drum above */

@@ -21,19 +21,34 @@
   var q = new URLSearchParams(location.search);
   var p = CONFIG.projects.filter(function (x) { return x.id === q.get('p') && !x.soon; })[0];
   /* fail closed: an unknown project (or one not yet opened) is not guessed at */
-  if (!p) { location.replace('projects.html'); return; }
+  if (!p) { location.replace('index.html'); return; }
   var line = p.lines.filter(function (l) { return l.id === q.get('line'); })[0] || null;
 
   document.title = p.name + (line ? ' · ' + line.name : '') + ' — ' + CONFIG.brand.name;
   var SVG = 'http://www.w3.org/2000/svg';
   var st = p.stage;
   var app = document.getElementById('app');
-  var crumbs = [{ label: 'Projects', href: 'projects.html' }, { label: p.name, href: line ? 'project.html?p=' + p.id : null }];
+  var crumbs = [{ label: 'Projects', href: 'index.html' }, { label: p.name, href: line ? 'project.html?p=' + p.id : null }];
   if (line) { crumbs.push({ label: line.name }); document.body.classList.add('is-line'); }
   app.appendChild(N.header(crumbs));
 
   /* filled by stage(), so declared (and set) before it runs */
   var partsG = {}, marker, tag, lineReady = null;
+  /* build 22: the place a reopened floor page is being put back to (null when not restoring), and whether the live list
+     is still being read: its redraw then keeps that place instead of wherever the page is at that instant */
+  var restoreY = null, reading = false;
+  /* hold the page at y while it grows (a redrawn page is short until its plan picture is decoded), up to ms; a finger,
+     wheel or key ends it at once */
+  function holdScroll(y, ms) {
+    var t0 = Date.now(), held = 0, off = false;
+    function stop() { off = true; }
+    ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, stop, { once: true, passive: true }); });
+    (function put() {
+      if (off) return;
+      if (Math.abs(window.scrollY - y) > 1) { window.scrollTo(0, y); held = 0; } else held++;
+      if (Date.now() - t0 < ms && held < 4) setTimeout(put, 120);
+    }());
+  }
   /* fail closed: only these words are sellable; any other status is not */
   var SELLABLE = { Available: true };
   var swipe = window.matchMedia('(max-width: 760px)');
@@ -255,6 +270,8 @@
     var pic = el('div', 'l-shot');
     var im = new Image(); im.src = l.pic; im.alt = '';
     pic.appendChild(im);
+    /* build 22 (his word): the frame is 16:9, the shape of his renders; another shape gets a frame of its own shape, whole */
+    im.addEventListener('load', function () { if (im.naturalWidth) pic.style.aspectRatio = im.naturalWidth + ' / ' + im.naturalHeight; });
     top.appendChild(pic);
     var band = el('div', 'l-band lc-band');
     band.appendChild(N.inlineSvg(p.logo, 'lc-logo'));
@@ -357,6 +374,7 @@
        again and keeps the floor, the unit or the units chosen together, the zoom, the plan's place and the scroll. */
     if (book && (book.live || Object.keys(book.plans || {}).some(function (k) { return book.plans[k].liveList; })) && book.fresh === undefined) {
       book.fresh = null;
+      reading = true;
       var shown = function () {
         return Object.keys(book.plans).map(function (k) {
           var pl = book.plans[k];
@@ -365,6 +383,7 @@
       };
       var before = shown();
       readLive(book).then(function () {
+        reading = false;
         if (!s.parentNode) return;
         var again = linePage(l);
         if (shown() === before) {
@@ -379,7 +398,7 @@
         /* what the agent already chose stays chosen, if it is still on the list, and the page stays where it was */
         var was = s._state ? s._state() : {};
         s.parentNode.replaceChild(again, s);
-        if (was.f && again._restore) { again._restore(was); window.scrollTo(0, was.y); }
+        if (was.f && again._restore) { again._restore(was); holdScroll(restoreY != null ? restoreY : was.y, 3000); }
         else if (lineReady) lineReady();
       });
     }
@@ -901,7 +920,21 @@
     try { history.scrollRestoration = 'manual'; } catch (e) {}   /* the page puts the scroll back itself, below */
     setTimeout(function () { var q = document.querySelector('.q'); if (q && q._restore) q._restore(k.state); }, 120);
     /* the page grows as the unit's card and its table are drawn: the scroll is put back as it does */
-    [200, 600, 1200].forEach(function (ms) { setTimeout(function () { window.scrollTo(0, k.state.y); }, ms); });
+    /* build 22: a taller page (Circle's whole picture) was still growing at 1.2 s and the scroll stopped short. Now it is
+       put back until the page is tall enough and the place holds (up to 4 s); a finger, wheel or key ends it at once */
+    var y0 = k.state.y, t0 = Date.now(), held = 0, off = false;
+    restoreY = y0;
+    function stop() { off = true; restoreY = null; }
+    ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, stop, { once: true, passive: true }); });
+    (function put() {
+      if (off) return;
+      var age = Date.now() - t0;
+      if (age >= 200) {
+        if (Math.abs(window.scrollY - y0) > 1) { window.scrollTo(0, y0); held = 0; } else held++;
+      }
+      /* until the place holds AND the live list has been read (its redraw comes ~1-3 s after opening), up to 6 s */
+      if (age < 6000 && !(age > 1200 && held >= 3 && !reading)) setTimeout(put, 150); else restoreY = null;
+    }());
   }());
 
   /* 10 Dec 2026: iPhone Safari can leave a picture inside the drawing blank when it finishes loading after the drawing
