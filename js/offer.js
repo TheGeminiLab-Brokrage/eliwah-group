@@ -140,11 +140,11 @@
     if (!ctx.price) {
       detail.appendChild(el('p', 'q-empty', many ? 'One of these ' + ctx.use[1] + ' has no price on the list yet, so no offer can be made on them.'
         : 'This ' + ctx.use[0].toLowerCase() + ' has no price on the list yet, so no offer can be made on it.'));
-      detail.appendChild(assume); host.appendChild(detail); return;
+      /* 12 Dec 2026, his word: "remove anything that show that this is not a final product": the list is not shown */ host.appendChild(detail); return;
     }
     if (!plans.length) {
       detail.appendChild(el('p', 'q-empty', 'No payment plan applies to this unit yet.'));
-      detail.appendChild(assume); host.appendChild(detail); return;
+      /* 12 Dec 2026, his word: "remove anything that show that this is not a final product": the list is not shown */ host.appendChild(detail); return;
     }
     var keep = 'eliwah.plan.' + p.id, planId = null;
     try { planId = localStorage.getItem(keep); } catch (e) {}
@@ -218,7 +218,7 @@
       }, { start: function (lang) { return makePdf(c, lang).then(function (r) { made[lang] = r; return r; }); } });
     });
     detail.appendChild(actions);
-    detail.appendChild(assume);
+    /* 12 Dec 2026, his word: "remove anything that show that this is not a final product": the list is not shown */
     host.appendChild(detail);
   }
 
@@ -970,13 +970,13 @@
       notMarked: ctx.unitName + ' غير محددة على المسقط بعد', together: codes.length + ' وحدات في عرض واحد: السعر والمساحة إجماليهما',
       planT: 'خطة السداد', priceAfter: 'السعر بعد الخصم', priceOnly: 'السعر', offSub: function (o2, v) { return 'خصم ' + o2 + '% على المتبقي ' + v; }, noOff: 'بدون خصم على هذه الخطة',
       down: 'المقدم', thenBulks: function (n) { return n === 1 ? 'ثم دفعة واحدة' : n === 2 ? 'ثم دفعتان' : 'ثم ' + n + ' دفعات'; }, onSign: 'عند التعاقد', every3: 'كل 3 أشهر',
-      instOver: function (n, y) { return n + ' قسطاً على ' + y + ' سنوات'; }, sPrice: 'السعر', sHow: 'طريقة السداد', sRent: 'العائد الإيجاري لك', assumed: 'افتراضات هذا العرض',
+      instOver: function (n, y) { return n + ' قسطاً على ' + y + ' سنوات'; }, sPrice: 'السعر', sHow: 'طريقة السداد', sRent: 'العائد الإيجاري لك', assumed: 'كيف تُسدد هذه الخطة',
       list: 'سعر القائمة', paidBefore: 'المدفوع قبل الأقساط', paidBeforeSub: 'المقدم والدفعات', discount: 'الخصم', planTotal: 'إجمالي الخطة',
       downSub: function (pc, d) { return pc + '% من سعر القائمة · ' + d; }, bulk: function (m) { return 'دفعة ' + afterAr(m); },
       inst: function (n) { return n + ' قسطاً ربع سنوي'; }, instSub: function (a, b, last) { return 'من ' + a + ' إلى ' + b + (last ? ' · الأخير ' + last : ''); },
       each: function (v) { return v + ' للقسط'; }, rentRow: function (pc) { return 'عائد إيجاري ' + pc + '% من سعر القائمة سنوياً'; },
       rentSub: function (y, ds) { return 'في نهاية كل سنة من أول ' + y + ' سنوات · ' + ds; }, aYear: function (v) { return v + ' سنوياً'; }, rentAll: 'إجمالي العائد الإيجاري',
-      notes: function (d, off, wait) { return ['تُسدد الأقساط كل 3 أشهر.', 'الأرقام محسوبة من سعر القائمة بتاريخ ' + d + '.'].concat(off ? ['يُطبق الخصم على المتبقي بعد المقدم والدفعات.'] : []).concat(wait ? ['لا أقساط خلال أول 3 سنوات.'] : []); },
+      notes: function (d, off, wait) { return ['تُسدد الأقساط كل 3 أشهر.'].concat(off ? ['يُطبق الخصم على المتبقي بعد المقدم والدفعات.'] : []).concat(wait ? ['لا أقساط خلال أول 3 سنوات.'] : []); },
       schedT: 'جدول السداد', schedSub: function (d) { return 'كل الدفعات، من تاريخ العرض ' + d + '.'; }, cols: { year: 'السنة', due: 'تاريخ الاستحقاق', what: 'الدفعة', amt: 'المبلغ (جنيه)' },
       year: function (y) { return 'السنة ' + y; }, rowDown: 'المقدم', rowBulk: 'دفعة', rowInst: function (n, of) { return 'القسط ' + n + ' من ' + of; },
       rentLine: function (v, y) { return 'العائد الإيجاري لك: ' + v + ' في نهاية كل سنة من أول ' + y + ' سنوات.'; },
@@ -988,13 +988,13 @@
       notMarked: ctx.unitName + ' is not marked on the plan yet', together: codes.length + ' ' + ctx.use[1] + ' offered as one: the price and the area are their totals',
       planT: 'Payment plan', priceAfter: 'Price after discount', priceOnly: 'Price', offSub: function (o2, v) { return o2 + '% off the remaining ' + v; }, noOff: 'No discount on this plan',
       down: 'Down payment', thenBulks: function (n) { return 'Then ' + n + ' bulk payment' + (n === 1 ? '' : 's'); }, onSign: 'On signing', every3: 'Every 3 months',
-      instOver: function (n, y) { return n + ' instalments over ' + y + ' years'; }, sPrice: 'The price', sHow: 'How it is paid', sRent: 'Rent income to you', assumed: 'Assumed in this offer',
+      instOver: function (n, y) { return n + ' instalments over ' + y + ' years'; }, sPrice: 'The price', sHow: 'How it is paid', sRent: 'Rent income to you', assumed: 'How this plan works',
       list: 'List price', paidBefore: 'Paid before the instalments', paidBeforeSub: 'Down payment and bulk payments', discount: 'Discount', planTotal: 'Plan total',
       downSub: function (pc, d) { return pc + '% of the list price · ' + d; }, bulk: function (m) { return 'Bulk payment, ' + after(m); },
       inst: function (n) { return n + ' quarterly instalments'; }, instSub: function (a, b, last) { return a + ' to ' + b + (last ? ' · last ' + last : ''); },
       each: function (v) { return v + ' each'; }, rentRow: function (pc) { return 'Rent income, ' + pc + '% of the list price a year'; },
       rentSub: function (y, ds) { return 'At the end of each of the first ' + y + ' years · ' + ds; }, aYear: function (v) { return v + ' a year'; }, rentAll: 'Rent income in all',
-      notes: function (d, off, wait) { return ['Instalments are paid every 3 months.', 'Figures are worked from the list price on ' + d + '.'].concat(off ? ['The discount applies to what remains after the down payment and the bulk payments.'] : []).concat(wait ? ['No instalment is due for the first 3 years.'] : []); },
+      notes: function (d, off, wait) { return ['Instalments are paid every 3 months.'].concat(off ? ['The discount applies to what remains after the down payment and the bulk payments.'] : []).concat(wait ? ['No instalment is due for the first 3 years.'] : []); },
       schedT: 'Payment schedule', schedSub: function (d) { return 'Every payment, from the offer date of ' + d + '.'; }, cols: { year: 'Year', due: 'Due date', what: 'Payment', amt: 'Amount (EGP)' },
       year: function (y) { return 'Year ' + y; }, rowDown: 'Down payment', rowBulk: 'Bulk payment', rowInst: function (n, of) { return 'Instalment ' + n + ' of ' + of; },
       rentLine: function (v, y) { return 'Rent income to you: ' + v + ' at the end of each of the first ' + y + ' years.'; },
@@ -1073,9 +1073,12 @@
       pg.forEach(function (q) { bb = bb ? [Math.min(bb[0], q[0]), Math.min(bb[1], q[1]), Math.max(bb[2], q[0]), Math.max(bb[3], q[1])] : [q[0], q[1], q[0], q[1]]; });
     });
     var k0 = dy0 + dh + 18;
-    alpha(0.45, function () { fill(LIME); R(M, k0, 16, 11, 'F'); });
-    stroke(LIME_INK, 1.4); R(M, k0, 16, 11, 'S');
-    font('medium', 9); ink(C.text); put(polys.length ? (u.multi ? L8.theseUnits : L8.thisUnit) : L8.notMarked, M + 24, k0 + 8.5);
+    /* 12 Dec 2026, his word (nothing that reads as unfinished): the key only when the unit is drawn on the plan */
+    if (polys.length) {
+      alpha(0.45, function () { fill(LIME); R(M, k0, 16, 11, 'F'); });
+      stroke(LIME_INK, 1.4); R(M, k0, 16, 11, 'S');
+      font('medium', 9); ink(C.text); put(u.multi ? L8.theseUnits : L8.thisUnit, M + 24, k0 + 8.5);
+    }
     var zy = k0 + 30, zs = 250, facX = M;
     if (bb) {
       var cxu = (bb[0] + bb[2]) / 2, cyu = (bb[1] + bb[3]) / 2, span = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * (u.multi ? 1.5 : 2.6);

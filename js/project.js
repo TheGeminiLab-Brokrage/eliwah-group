@@ -650,7 +650,7 @@
         r.type = 'button';
         r.setAttribute('data-code', u.code);
         r.appendChild(el('span', 'q-ucode', unitName(pl, u)));
-        r.appendChild(el('span', 'q-umeta', use[0] + ' · ' + m2(u.m2) + ' m²' + (u.outM2 ? ' + ' + m2(u.outM2) + ' m² outdoor' : '') + (u.poly && u.poly.length > 2 ? '' : ' · not on the plan yet')));
+        r.appendChild(el('span', 'q-umeta', use[0] + ' · ' + m2(u.m2) + ' m²' + (u.outM2 ? ' + ' + m2(u.outM2) + ' m² outdoor' : '') + ''));
         var pr = priceOf(pl, u);
         r.appendChild(el('span', 'q-uprice', pr.v ? egp(pr.v) : m2(u.m2) + ' m²'));
         r.addEventListener('click', function () { pickUnit(u, true); });
@@ -740,7 +740,7 @@
         statusAsOf: pl.fixed || !book.live ? fmtDay(pl.asOf || book.asOf) : ''
       });
       var cardEl = s3.body.querySelector('.q-unitcard');
-      if (cardEl && !u.multi && !(u.poly && u.poly.length > 2)) cardEl.parentNode.insertBefore(el('p', 'q-note', 'This ' + use[0].toLowerCase() + ' is not marked on the plan yet.'), cardEl.nextSibling);
+      /* 12 Dec 2026, his word: no "not marked on the plan yet" note: everything shown is final */
     }
 
     /* the unit's price: the list's "Total unit price" read live with the status; if that list could not be read,
@@ -872,11 +872,14 @@
     /* 10 Dec 2026: on a phone's first visit the picture was not here after 600 ms and the veil lifted on an empty
        frame. The veil now waits for the picture up to 2.5 s (the project's logo is on screen meanwhile); a picture
        already kept by the phone goes at once, as before. */
-    N.steady({ images: [st.img], cap: 2500 }, function () {
+    /* 12 Dec 2026, his report ("the project render does not open right away"): measured at phone speed on slow data, the veil
+       held 99 Mall's logo 4.3 s (Circle 1.4 s): it waited for three smooth frames that 99 Mall's drawing never gave, then
+       its 2.5 s cap. It now lifts as soon as the render is decoded (never on an empty frame, the 10 Dec rule), cap 1.6 s. */
+    N.steady({ images: [st.img], cap: 1600, ready: true }, function () {
       requestAnimationFrame(function () {
         if (held) held.classList.add('is-out');
         veil.classList.add('is-out');
-        setTimeout(function () { veil.remove(); if (held) held.remove(); N.frameBg(''); }, 900);
+        setTimeout(function () { veil.remove(); if (held) held.remove(); N.frameBg(''); }, 650);   /* the veil lifts in .55 s (12 Dec) */
         setTimeout(wake, 380);
       });
     });

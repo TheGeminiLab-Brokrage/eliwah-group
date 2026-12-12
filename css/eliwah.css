@@ -407,14 +407,17 @@ a:hover .go svg { transform: translateX(4px); }
    goes to the night colour (js/projects.js, build); the project page paints
    the same logo in its first frame (.vlogo) and lets it go as its veil lifts. */
 .vbuild { position: fixed; inset: 0; z-index: 100; }
-.vb-ground { position: absolute; inset: 0; background: var(--vb-ground); opacity: 0; transition: opacity .5s ease; }
+/* 12 Dec 2026, his report ("the project render does not open right away"): the same hand-over, quicker. Measured: 0.84 s
+   on this page before the project page even began to load. Logo .72 s -> .42 s, ground .5 s -> .3 s, leave at 460 ms
+   (js/projects.js), the veil lifts in .55 s (was .8 s). */
+.vb-ground { position: absolute; inset: 0; background: var(--vb-ground); opacity: 0; transition: opacity .3s ease; }
 .vbuild.is-in .vb-ground { opacity: 1; }
-.vb-logo { position: absolute; display: block; overflow: visible; transform-origin: 0 0; transition: transform .72s cubic-bezier(.6, 0, .2, 1); }
+.vb-logo { position: absolute; display: block; overflow: visible; transform-origin: 0 0; transition: transform .42s cubic-bezier(.6, 0, .2, 1); }
 .vlogo { position: fixed; z-index: 101; line-height: 0; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
 .vlogo svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* it leaves WITH the veil (whose start is slow), not before it: no empty beat between */
 .vlogo.is-out { opacity: 0; transform: scale(.97); transition: opacity .45s ease .12s, transform .45s ease .12s; }
-.vveil { position: fixed; inset: 0; z-index: 99; background: var(--vb-ground); transform-origin: top; transition: transform .8s cubic-bezier(.7, 0, .2, 1); }
+.vveil { position: fixed; inset: 0; z-index: 99; background: var(--vb-ground); transform-origin: top; transition: transform .55s cubic-bezier(.7, 0, .2, 1); }
 .vveil.is-out { transform: scaleY(0); }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 

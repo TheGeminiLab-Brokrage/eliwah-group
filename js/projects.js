@@ -86,6 +86,21 @@
 
   N.arrive(CONFIG.projects.map(function (x) { return x.card; }));
 
+  /* 12 Dec 2026, his report ("when I select a project the project render does not open right away"): the project
+     page waits for its render behind the project's logo (up to 2.5 s, so a phone never shows an empty frame), and on
+     a first visit the render was only fetched after the tap (filmed: ~1.1 s on the logo at 4G speed). Now the
+     render starts the moment a finger touches the card (fetching every render ahead was measured to slow a page on a
+     slow connection, so it is not done); project.html also asks for its render first, at top priority. */
+  var warmed = {};
+  function warm(p) {
+    if (!p || p.soon || warmed[p.id]) return;
+    warmed[p.id] = true;
+    /* the render only: measured, fetching more ahead competed with the page on a slow connection */
+    [p.stage && p.stage.img].filter(Boolean).forEach(function (src) {
+      var im = new Image(); im.decoding = 'async'; im.src = src;
+    });
+  }
+
   /* ---- tabs and swipe -------------------------------------------------
      The areas sit side by side in one row that scrolls sideways and snaps:
      the phone's own swipe, following the finger. The tab's thumb follows the
@@ -237,6 +252,8 @@
     side.appendChild(meta);
     a.appendChild(side);
 
+    /* a finger on the card: its project's pictures first (see warm above) */
+    a.addEventListener('pointerdown', function () { warm(p); }, { passive: true });
     a.addEventListener('click', function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
@@ -326,7 +343,7 @@
        picture (99 Mall's is 300 KB) is asked for NOW, during the hand-over, so it is on its way, or already here, when
        the project page opens */
     if (p.stage && p.stage.img) { var pre = new Image(); pre.src = p.stage.img; }
-    setTimeout(function () { location.assign(href); }, N.reduced ? 320 : 820);
+    setTimeout(function () { location.assign(href); }, N.reduced ? 320 : 460);   /* 12 Dec 2026: was 820 (the logo now lands in .42 s) */
   }
 
   /* back to this page from the project (the browser kept it as it was): no logo left standing */

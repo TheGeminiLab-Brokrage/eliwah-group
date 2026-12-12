@@ -388,6 +388,9 @@
       if (i.decode) waits.push(i.decode().catch(function () { /* shown when it comes */ }));
     });
     Promise.all(waits).then(function () {
+      /* o.ready (12 Dec 2026): go on the first frame after the pictures are decoded; a heavy drawing (99 Mall's two towers,
+         lit floor by floor) kept frames slow on a phone and held the veil to its cap every time */
+      if (o.ready) { requestAnimationFrame(go); return; }
       var ok = 0, last = 0;
       function f(t) {
         if (done) return;
