@@ -486,6 +486,10 @@
     function iso(ago) { return B.iso(B.dateOf(ago)); }
     function agoOf(s) { var d = B.fromIso(s); return d ? Math.max(0, Math.min(SPAN, B.agoOf(d))) : null; }
     function periodName() { var P = PERIODS.filter(function (x) { return x[0] === period.key; })[0]; return period.key === 'c' ? (period.from === period.to ? fmt(period.from) : fmt(period.from) + ' – ' + fmt(period.to)) : P[1]; }   /* build 146: one day chosen reads "8 Oct", not "8 Oct – 8 Oct" */
+    /* the same dates in English, for a PDF's band (his rule: always English) */
+    var MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function fmtEn(ago) { var d = B.dateOf(ago); return d.getDate() + ' ' + MON_EN[d.getMonth()]; }
+    function rangeEn() { var y = B.dateOf(period.to).getFullYear(); return period.from === period.to ? fmtEn(period.from) + ' ' + y : fmtEn(period.from) + ' – ' + fmtEn(period.to) + ' ' + y; }
     function rangeText() { var y = B.dateOf(period.to).getFullYear(); return period.from === period.to ? fmt(period.from) + ' ' + y : fmt(period.from) + ' – ' + fmt(period.to) + ' ' + y; }
     /* build 144, A SPLIT DEAL IS HALF TO EACH, WHEREVER ONE PERSON'S SALES ARE ADDED UP (Muhanad's rule for the
        Team sales dial, 2026-10-12, now everywhere: "Give a split deal half the money to each agent everywhere",
@@ -2877,6 +2881,10 @@
         by: t('Prepared by {name}, {title} · {date}', { name: MGR.name, title: ADM ? t('Admin') : title(MGR.title), date: fmt(0) + ' ' + year }),
         /* only the demo book is marked: on the store the figures are the team's own (js/report.js and js/xlsx.js draw the mark only when this is set) */
         demo: B.demo ? t('DEMO FIGURES. The activity in this file is invented for the demonstration.') : '', rtl: AR,
+        /* 12 Dec 2026, his rule: the PDF's band and foot are always English (js/mm/report.js) */
+        en: { title: MM.enOf(name), kind: 'Team Pulse · ' + MM.enOf(kind), range: rangeEn(), demoFoot: 'DEMO FIGURES',
+          by: MM.tEn('Prepared by {name}, {title} · {date}', { name: MGR.name, title: ADM ? 'Admin' : (MGR.title || ''), date: fmtEn(0) + ' ' + year }),
+          demo: B.demo ? 'DEMO FIGURES. The activity in this file is invented for the demonstration.' : '' },
         answer: answer, summary: tiles, tilesMax: ADM ? 10 : 6, coverChart: coverChart, sections: sections,
         meta: [[t('Dates'), rangeText()], [t('Made on'), made, 'datetime'], [t('Prepared by'), MGR.name + (MGR.code ? ' (' + MGR.code + ')' : '')], [t('What it covers'), ADM ? H.label() : t('Your team’s activity only')]],
         labels: { summary: t('In these dates'), summarySheet: t('Summary'), analysis: t('What it shows'), demoFoot: t('DEMO FIGURES'), page: t('Page {n} of {m}'), continued: t('continued'), none: t('Nothing in these dates.'),

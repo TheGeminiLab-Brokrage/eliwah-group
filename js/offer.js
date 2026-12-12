@@ -898,6 +898,9 @@
   function draw(o) {
     var c = o.c, ctx = c.ctx, p = ctx.p, l = ctx.l, fl = ctx.pl, u = ctx.u, s = c.s, plan = c.pl, art = o.art, when = o.date;
     var T = words(o.lang, ctx), RTL = T.ar, A = o.arabic;
+    /* 12 Dec 2026, his rule (as Main Marks): the header and the footer of every page are ALWAYS English and read left to
+       right, in the Arabic PDF too. EN = the English words; { abs: true } keeps a line where it is written */
+    var EN = words('en', ctx);
     if (RTL) { T.sqm = function (v) { return m2(v) + ' متر مربع'; }; T.area = T.sqm(u.m2) + (u.outM2 ? ' + ' + T.sqm(u.outM2) + ' خارجي' : ''); }
     if (!s || !(ctx.price > 0)) throw new Error('No price, so no offer.');
     if (RTL && !A) throw new Error('An Arabic offer needs js/arabic.js.');
@@ -953,11 +956,11 @@
       var ry = H - 52;
       stroke(C.text, 0.6); Ln(M, ry, W - M, ry);
       var bh = 22, bw = bh * art.brandN.w / art.brandN.h;
-      image(art.brandN, mx(M, bw), ry + 9, bw, bh);
+      image(art.brandN, M, ry + 9, bw, bh);
       var lh = 15, lw = lh * art.logoN.w / art.logoN.h; if (lw > 80) { lw = 80; lh = lw * art.logoN.h / art.logoN.w; }
       image(art.logoN, (W - lw) / 2, ry + 9 + (bh - lh) / 2, lw, lh);
       font('normal', 7.8); ink(C.text);
-      put(T.line + '      ' + n + ' / ' + TOTAL, W - M, ry + 9 + bh / 2 + 2.8, { align: 'right' });
+      put(EN.line + '      ' + n + ' / ' + TOTAL, W - M, ry + 9 + bh / 2 + 2.8, { align: 'right', abs: true });
     }
     function head(title, sub) {
       fill('#FFFFFF'); doc.rect(0, 0, W, H, 'F');
@@ -1019,10 +1022,10 @@
     font('light', 11); put([T.floor, T.area].join('   ·   '), M + 10, uy0 + 24);
     put(T.long(when), W - M - 10, uy0 + 24, { align: 'right' });
     alpha(0.6, function () { stroke('#FFFFFF', 0.6); Ln(M + 10, H - 78, W - M - 10, H - 78); });
-    var cbw = 92, cbh = cbw * art.brandW.h / art.brandW.w; image(art.brandW, mx(M + 10, cbw), H - 50 - cbh / 2, cbw, cbh);
+    var cbw = 92, cbh = cbw * art.brandW.h / art.brandW.w; image(art.brandW, M + 10, H - 50 - cbh / 2, cbw, cbh);
     font('medium', 8); ink('#FFFFFF');
-    put(RTL ? T.place + ' /' : String(T.place).toUpperCase() + ' /', W - M - 10, H - 53, { align: 'right', charSpace: 0.6 });
-    put(RTL ? T.where : String(T.where).toUpperCase(), W - M - 10, H - 42, { align: 'right', charSpace: 0.6 });
+    put(String(EN.place).toUpperCase() + ' /', W - M - 10, H - 53, { align: 'right', charSpace: 0.6, abs: true });
+    put(String(EN.where).toUpperCase(), W - M - 10, H - 42, { align: 'right', charSpace: 0.6, abs: true });
 
     /* ============ 2. the project, and where it is ============ */
     doc.addPage();
@@ -1033,8 +1036,8 @@
     var ry = 30 + mlh + 26;
     stroke(C.text, 0.8); Ln(M, ry, W - M, ry); Ln(M, ry + 46, W - M, ry + 46);
     font('medium', 10.5); ink(C.text);
-    put(RTL ? T.place + ' /' : String(T.place).toUpperCase() + ' /', M, ry + 19); put(RTL ? T.where : String(T.where).toUpperCase(), M, ry + 34);
-    put(RTL ? T.kind : String(T.kind).toUpperCase(), W - M, ry + 27, { align: 'right' });
+    put(String(EN.place).toUpperCase() + ' /', M, ry + 19, { abs: true }); put(String(EN.where).toUpperCase(), M, ry + 34, { abs: true });
+    put(String(EN.kind).toUpperCase(), W - M, ry + 27, { align: 'right', abs: true });
     var ry2 = ry + 62, rh = art.map ? 210 : 330;
     cover(art.render, M, ry2, PW, rh, 0.5, 0.5);
     var facts0 = T.facts.slice(0, 4), fy0 = ry2 + rh + 34;

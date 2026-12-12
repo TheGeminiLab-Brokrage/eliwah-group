@@ -60,9 +60,12 @@
 (function (root) {
   'use strict';
 
-  /* LOOK B, EMBER: the plan sheet's own values (tools/plan-sheet-2.js, .look-ember) */
-  var PAPER = '#100C09', PANEL = '#1B140E', BANDROW = '#17110C', INK = '#F6F0E9', MUT = '#AB9F93', FAINT = '#6A5D51';
-  var RULE = '#34281D', ACCENT = '#F7951E', BAR = '#6B5E52', HOT = '#FF8F78', GOOD = '#43CF9C';
+  /* ELIWAH (13 Dec 2026, his rule: the reports in Eliwah's logo and colours). Main Marks' Ember look (warm black,
+     orange) swapped for the app's own: night navy #070B15 pages, the brand navy #061D5A band, lime #A8D957 the one
+     accent, Eliwah's grey on navy (css/mm.css). Text on lime is the brand navy, as in the app. */
+  var PAPER = '#070B15', PANEL = '#0F1526', BANDROW = '#0C1222', INK = '#F3F5FA', MUT = '#8B94AE', FAINT = '#5A6480';
+  var RULE = '#222A3F', ACCENT = '#A8D957', BAR = '#5B6788', HOT = '#FF8F78', GOOD = '#43CF9C', BRAND = '#061D5A', ONACC = '#061D5A';
+  var GRID = '#141B2E';
   var MM_ = 2.8346;                              /* points in a millimetre */
   var M = 15 * MM_, BAND = 13 * MM_, FOOTH = 17 * MM_;
   var SIDE = 66 * MM_, GAP = 9 * MM_;
@@ -71,10 +74,10 @@
   var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
   /* a white-paper colour, in its Ember tone */
-  var TONES = { '#0C0907': BAR, '#141210': BAR, '#000000': BAR, '#CFC8C0': '#4D4137', '#1E9E78': GOOD, '#E0A800': '#F2C037', '#C4472F': HOT, '#7C8794': '#8B96A3' };
+  var TONES = { '#0C0907': BAR, '#141210': BAR, '#000000': BAR, '#070B15': BAR, '#CFC8C0': '#2E3854', '#1E9E78': GOOD, '#E0A800': '#F2C037', '#C4472F': HOT, '#7C8794': '#8B96A3' };
   function tone(hex) { var k = String(hex || '').toUpperCase(); return TONES[k] || hex || BAR; }
   /* the ink a number takes on top of a part of that colour */
-  function inkOn(hex) { var h = String(hex).replace('#', ''), r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? PAPER : INK; }
+  function inkOn(hex) { var h = String(hex).replace('#', ''), r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? ONACC : INK; }
 
   function num(v) { return Math.round(v).toLocaleString('en-US'); }
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -95,6 +98,9 @@
     var rep = o.report;
     var W = 595.28, H = 841.89;                  /* A4 upright, as the look he chose */
     var RTL = !!rep.rtl, L = rep.labels || {}, A = o.arabic;
+    /* 12 Dec 2026, his rule (as Main Marks): the band at the top of every page and the foot are ALWAYS English and read
+       left to right, whatever the report's language. FRAME is on while they are drawn; rep.en carries their English words */
+    var FRAME = false, EN = rep.en || {};
     var CW = W - 2 * M, LW = CW - SIDE - GAP, SX = M + LW + GAP;
 
     var doc = new o.jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
@@ -108,14 +114,14 @@
     if (!fam.en.normal) throw new Error('The English fonts are missing; refusing to fall back to an unembedded face.');
     if (needAr && (!fam.ar.normal || !A || !o.disarm)) throw new Error('This report has Arabic in it and the Arabic fonts are missing.');
     var undo = needAr ? o.disarm(doc, o.jsPDF) : function () {};
-    doc.setProperties({ title: rep.title, subject: rep.subtitle || '', author: rep.by || '', creator: 'Main Marks sales app' });
+    doc.setProperties({ title: rep.title, subject: rep.subtitle || '', author: rep.by || '', creator: 'Eliwah sales app' });
 
     function isAr(s) { return !!A && needAr && A.hasArabic(String(s)); }
     function face(s, weight) { var set = isAr(s) ? fam.ar : fam.en; return set[weight] || set.normal; }
     function shape(s) { return isAr(s) ? A.forPdf(s) : s; }
     function setF(s, weight, size) { doc.setFont(face(s, weight), 'normal'); doc.setFontSize(size); }
     function width(s, weight, size, spacing) { s = clean(s); setF(s, weight, size); return doc.getTextWidth(shape(s)) + (spacing && !isAr(s) ? spacing * Math.max(0, s.length - 1) : 0); }
-    function mx(x, w) { return RTL ? W - x - (w || 0) : x; }
+    function mx(x, w) { return RTL && !FRAME ? W - x - (w || 0) : x; }
     /* THE text funnel. x is where the text STARTS in reading order; align
        'end' puts its END there instead. Mirrored for Arabic. */
     function put(s, x, y, weight, size, colour, align, spacing) {
@@ -123,11 +129,11 @@
       setF(str, weight, size);
       doc.setTextColor(colour || INK);
       var a = align === 'end' ? 'right' : align === 'center' ? 'center' : 'left';
-      if (RTL) { x = W - x; a = a === 'left' ? 'right' : a === 'right' ? 'left' : a; }
+      if (RTL && !FRAME) { x = W - x; a = a === 'left' ? 'right' : a === 'right' ? 'left' : a; }
       doc.text(shape(str), x, y, spacing && !isAr(str) ? { align: a, charSpace: spacing } : { align: a });
     }
     /* small capitals with air between the letters: the labels of the look. Arabic has no capitals. */
-    function caps(s) { return RTL ? clean(s) : clean(s).toUpperCase(); }
+    function caps(s) { return RTL && !FRAME ? clean(s) : clean(s).toUpperCase(); }
     function label(s, x, y, colour, size) { put(caps(s), x, y, 'semi', size || 6.9, colour || MUT, null, 1.05); }
     function fit(s, max, weight, size) {
       var str = clean(s);
@@ -192,22 +198,25 @@
 
     /* every page: the warm black, and the band */
     function paper() {
+      FRAME = true;
       box(0, 0, W, H, PAPER);
+      box(0, 0, W, BAND, BRAND);                 /* ELIWAH: the band in the brand navy, the white logo on it */
       if (o.logo) {
-        var lh = 10.5, lw = lh * o.logo.w / o.logo.h;
+        /* ELIWAH: the group lockup is near square (1400 x 798), not a long wordmark: as tall as the band allows */
+        var lh = o.logo.w / o.logo.h < 3 ? 22 : 10.5, lw = lh * o.logo.w / o.logo.h;
         doc.addImage(o.logo.data, 'PNG', mx(M, lw), (BAND - lh) / 2, lw, lh);
-      } else put('MAIN MARKS', M, BAND / 2 + 3.5, 'semi', 11, INK, null, 1.2);
+      } else put('ELIWAH', M, BAND / 2 + 3.5, 'semi', 11, INK, null, 1.2);
       rule(0, BAND, W, RULE, 0.7);
       var end = W - M;
       if (rep.demo) {
-        var dl = caps(L.demoFoot || 'DEMO FIGURES'), dw = width(dl, 'semi', 6.6, 0.8) + 16;
+        var dl = caps(EN.demoFoot || 'DEMO FIGURES'), dw = width(dl, 'semi', 6.6, 0.8) + 16;
         doc.setFillColor(ACCENT);
         doc.roundedRect(mx(end - dw, dw), BAND / 2 - 6.5, dw, 13, 6.5, 6.5, 'F');
-        put(dl, end - dw / 2, BAND / 2 + 2.4, 'semi', 6.6, PAPER, 'center', 0.8);
+        put(dl, end - dw / 2, BAND / 2 + 2.4, 'semi', 6.6, ONACC, 'center', 0.8);
         end -= dw + 12;
       }
       /* what it is (muted) · whose (ink) · the dates (muted), as the look's band does */
-      var room = end - M - 90, kind = caps(rep.kind || ''), who = caps(rep.title || ''), when = caps(rep.range || '');
+      var room = end - M - 90, kind = caps(EN.kind || rep.kind || ''), who = caps(EN.title || rep.title || ''), when = caps(EN.range || rep.range || '');
       var sep = '  ·  ', wk = width(kind + sep, 'normal', 6.9, 0.7), ww = width(who, 'semi', 6.9, 0.7), wd = width(sep + when, 'normal', 6.9, 0.7);
       if (wk + ww + wd > room) { kind = ''; wk = 0; }
       if (ww + wd > room) who = fit(who, Math.max(40, room - wd), 'semi', 6.9);
@@ -216,6 +225,7 @@
       if (kind) put(kind + sep, x0, BAND / 2 + 2.4, 'normal', 6.9, MUT, null, 0.7);
       put(who, x0 + wk, BAND / 2 + 2.4, 'semi', 6.9, INK, null, 0.7);
       if (when) put(sep + when, x0 + wk + ww, BAND / 2 + 2.4, 'normal', 6.9, MUT, null, 0.7);
+      FRAME = false;
     }
     function page() { if (pages) doc.addPage('a4', 'portrait'); pages++; paper(); y = BAND + 13 * MM_; bottom = BOTTOM; }
     function fits(h) { return y + h <= bottom; }
@@ -286,7 +296,7 @@
       var top = Math.max(4, Math.ceil(max / step) * step);
       for (var g = 0; g <= 4; g++) {
         var gy = base - hgt * g / 4;
-        rule(x0, gy, cw, g ? '#241A12' : FAINT, g ? 0.4 : 0.6);
+        rule(x0, gy, cw, g ? GRID : FAINT, g ? 0.4 : 0.6);
         put(num(top * g / 4), x0 - 6, gy + 3, 'normal', 6.8, FAINT, 'end');
       }
       var slot = cw / rows.length, bw = Math.min(40, slot * 0.64);
@@ -604,6 +614,7 @@
     doc.setPage(1);
     toc.forEach(function (r) { put(String(pageOf[r.i] || ''), M + LW, r.y, 'normal', 9, MUT, 'end'); });
     var subjOf = function (p) { var s = 0; pageOf.forEach(function (q, k) { if (q <= p) s = k + 1; }); return s; };
+    FRAME = true;   /* the foot: English, left to right (his rule) */
     for (var p = 1; p <= total; p++) {
       doc.setPage(p);
       var fy = H - 9 * MM_, here = p === 1 ? 0 : subjOf(p), S = sections.length;
@@ -611,22 +622,23 @@
       var d = 11.5, gap = 2.6;
       while (S * (d + gap) > CW * 0.46 && d > 6) { d -= 0.5; gap = Math.max(1.2, gap - 0.1); }
       for (var k = 1; k <= S; k++) {
-        var dx = M + (k - 1) * (d + gap) + d / 2, ccx = RTL ? W - dx : dx;
+        var dx = M + (k - 1) * (d + gap) + d / 2, ccx = RTL && !FRAME ? W - dx : dx;
         if (k === here) { doc.setFillColor(INK); doc.circle(ccx, fy - 3, d / 2, 'F'); }
         else { doc.setDrawColor(k < here ? FAINT : RULE); doc.setLineWidth(0.6); doc.circle(ccx, fy - 3, d / 2 - 0.3, 'S'); }
         if (d >= 9) put(String(k), dx, fy - 0.6, 'semi', d * 0.52, k === here ? PAPER : k < here ? MUT : FAINT, 'center');
       }
       var mid = M + S * (d + gap) + 14, end = W - M;
-      var pn = (L.page || 'Page {n} of {m}').replace('{n}', p).replace('{m}', total);
+      var pn = 'Page {n} of {m}'.replace('{n}', p).replace('{m}', total);
       put(pn, end, fy, 'normal', 7.2, MUT, 'end');
       var room2 = end - width(pn, 'normal', 7.2) - 14 - mid;
       if (rep.demo) {
-        var dm = caps(L.demoFoot || 'DEMO FIGURES'), rest = clean(rep.demo), lab = clean(L.demoFoot || '');
+        var dm = caps(EN.demoFoot || 'DEMO FIGURES'), rest = clean(EN.demo || rep.demo), lab = clean(EN.demoFoot || 'DEMO FIGURES');
         if (lab && rest.toLowerCase().indexOf(lab.toLowerCase()) === 0) rest = rest.slice(lab.length).replace(/^[\s.·:،-]+/, '');
         put(dm, mid, fy, 'semi', 7.2, ACCENT, null, 0.6);
         if (rest) put(fit(' · ' + rest, room2 - width(dm, 'semi', 7.2, 0.6), 'normal', 7.2), mid + width(dm, 'semi', 7.2, 0.6), fy, 'normal', 7.2, MUT);
-      } else if (rep.by) put(fit(rep.by, room2, 'normal', 7.2), mid, fy, 'normal', 7.2, MUT);
+      } else if (EN.by || rep.by) put(fit(EN.by || rep.by, room2, 'normal', 7.2), mid, fy, 'normal', 7.2, MUT);
     }
+    FRAME = false;
     undo();
     return doc;
   }

@@ -2274,6 +2274,14 @@
   MM.lang = lang;
   MM.isArabic = AR_ON;
   MM.t = t;
+  /* 12 Dec 2026, his rule: a PDF's header and footer are ALWAYS English. tEn = the English words whatever the language;
+     enOf = the English key of a string already put into Arabic (the string itself when it is not one of ours) */
+  MM.tEn = function (key, vars) { return String(key).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? String(vars[k]) : m; }); };
+  var BACK = null;
+  MM.enOf = function (s) {
+    if (!BACK) { BACK = {}; Object.keys(AR).forEach(function (k) { if (!BACK[AR[k]]) BACK[AR[k]] = k; }); }
+    return Object.prototype.hasOwnProperty.call(BACK, s) ? BACK[s] : s;
+  };
   MM.tx = tx;
   MM.pt = pt;
   MM.iso = iso;

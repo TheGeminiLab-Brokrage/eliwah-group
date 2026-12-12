@@ -77,6 +77,9 @@
     /* in a file: Arabic has a word between the two dates (the PDF lays "2026 - 29" out as one left-to-right run) */
     function fileRange(r) { return r.from === r.to ? X.dayText(r.to) : X.dayText(r.from) + (AR ? ' إلى ' : ' – ') + X.dayText(r.to); }
     function inR(e, r) { return e.on_date >= r.from && e.on_date <= r.to; }
+    /* the same dates in English, for a PDF's band (his rule: always English) */
+    function dayEn(iso) { var p = String(iso || '').split('-'); try { return p.length === 3 ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]))) : ''; } catch (e) { return String(iso || ''); } }
+    function rangeEnOf(r) { return r.from === r.to ? dayEn(r.to) : dayEn(r.from) + ' – ' + dayEn(r.to); }
     function rangeText(r) { return r.from === r.to ? X.dayText(r.to) : X.dayText(r.from) + ' – ' + X.dayText(r.to); }
 
     /* ---- the figures ---- */
@@ -317,6 +320,10 @@
         subtitle: t('Every team · {dates}', { dates: fileRange(r) }),
         by: t('Prepared by {name}, {title} · {date}', { name: me.name, title: t('Admin'), date: X.dayText(back(0)) }),
         demo: X.demo ? t('DEMO FIGURES. The activity in this file is invented for the demonstration.') : '', rtl: AR,
+        /* 12 Dec 2026, his rule: the PDF's band and foot are always English (js/mm/report.js) */
+        en: { title: MM.enOf(title), kind: 'Admin · ' + MM.enOf(kind), range: rangeEnOf(r), demoFoot: 'DEMO FIGURES',
+          by: MM.tEn('Prepared by {name}, {title} · {date}', { name: me.name, title: 'Admin', date: dayEn(back(0)) }),
+          demo: X.demo ? 'DEMO FIGURES. The activity in this file is invented for the demonstration.' : '' },
         answer: answer, summary: tiles, tilesMax: 10, sections: sections,
         meta: [[t('Dates'), fileRange(r)], [t('Made on'), made, 'datetime'], [t('Prepared by'), me.name], [t('What it covers'), t('Every team')]],
         labels: { summary: t('In these dates'), summarySheet: t('Summary'), analysis: t('What it shows'), demoFoot: t('DEMO FIGURES'), page: t('Page {n} of {m}'), continued: t('continued'), none: t('Nothing in these dates.'),
