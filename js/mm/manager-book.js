@@ -473,6 +473,12 @@
         if (e.n > 1 && r.last_sent) { var last = cairo(r.last_sent); if (last && last.day === r.on_date) e.lt = last.min; }
       }
       if (r.unit_code) { e.u = r.unit_code; e.area = r.area === null ? null : Number(r.area); }
+      /* ELIWAH 12 Dec 2026: several units offered as one are saved with no single unit (js/offer.js sent()),
+         and My activity / Team Pulse showed only "Offices". The offer key holds every code: show them all. */
+      else if (r.kind === 'offer' && r.offer_key) {
+        var codes = String(r.offer_key).split('+').map(function (k) { return k.split(':')[0]; }).filter(Boolean);
+        if (codes.length) e.u = codes.join(', ');
+      }
       if (r.value !== null && r.value !== undefined) e.v = Number(r.value);
       if (r.why) e.why = r.why;
       if (r.of_id) e.of = r.of_id;
