@@ -649,13 +649,14 @@
     var F = AR ? '"IBM Plex Sans Arabic", "Montserrat", "Segoe UI", Arial, sans-serif' : '"Montserrat", "Segoe UI", Arial, sans-serif';
     var fontsReady = document.fonts && document.fonts.load ? Promise.all(['600 100px Montserrat', '500 30px Montserrat', '700 22px Montserrat', '600 30px "IBM Plex Sans Arabic"', '500 30px "IBM Plex Sans Arabic"']
       .map(function (f) { return document.fonts.load(f, AR ? 'عيادة' : 'A'); })).catch(function () {}) : Promise.resolve();
-    return Promise.all([loadImage(raster(p.logo)), loadImage(fl.img), loadImage(p.offerPic || p.card), fontsReady]).then(function (g) {
+    return Promise.all([loadImage(raster(p.logo)), loadImage(fl.img), loadImage(p.postPic || p.offerPic || p.card), fontsReady]).then(function (g) {
       var logo = g[0], plan = g[1], render = g[2];
       var W = 1200, PAD = 56, IW = W - 2 * PAD;
       var DW = IW, DH = Math.round(DW * fl.h / fl.w);
       if (DH > 860) { DH = 860; DW = Math.round(DH * fl.w / fl.h); }
       var lgh = Math.min(96, 360 * logo.naturalHeight / logo.naturalWidth), lgw = lgh * logo.naturalWidth / logo.naturalHeight;
-      var RW = IW, RH = Math.round(IW * 0.56);
+      /* 13 Dec 2026: the render in its own shape, whole (his rule: never cropped); was a fixed 0.56 strip */
+      var RW = IW, RH = Math.round(IW * render.naturalHeight / render.naturalWidth);
       var yHead = PAD + lgh + 36, HEADH = 116, yPlate = yHead + HEADH + 44;
       var yText = yPlate + DH + 56, yRule = yText + 262, yRender = yRule + 48;
       var H = yRender + RH + PAD;

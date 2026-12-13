@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 25,
+  build: 26,
 
   brand: {
     name: 'Eliwah Group',
@@ -159,6 +159,8 @@ var CONFIG = {
       ],
       card: 'img/n99-card.jpg',
       offerPic: 'img/n99-offer.jpg',
+      /* 13 Dec 2026, his word: the WhatsApp post picture is the project card render too (the PDF cover already is) */
+      postPic: 'img/n99-card.jpg',
       /* ground: the Night page colour (build 4). The card's logo grows on it and the
          project page arrives on it, so the hand-over has no colour step (build 3's
          #1B1A1A grey did). 'place' groups the projects page's tabs. */

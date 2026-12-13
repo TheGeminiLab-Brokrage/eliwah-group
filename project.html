@@ -11,13 +11,18 @@
      top priority, before the scripts, so the veil (js/project.js) lifts as soon as it can. img/<project>-stage.jpg -->
 <script>try{var pv=new URLSearchParams(location.search).get('p');if(/^[a-z0-9]+$/.test(pv||'')){var pl=document.createElement('link');pl.rel='preload';pl.as='image';pl.href='img/'+pv+'-stage.jpg';pl.setAttribute('fetchpriority','high');document.head.appendChild(pl);}}catch(e){}</script>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eliwah">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-fonts rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;family=Cormorant+Garamond:wght@500;600&amp;display=swap">
-<link rel="stylesheet" href="css/brand.css?v=25">
-<link rel="stylesheet" href="css/eliwah.css?v=25">
-<link rel="stylesheet" href="css/mm.css?v=25">
-<link rel="stylesheet" href="css/finder.css?v=25">
+<link rel="stylesheet" href="css/brand.css?v=26">
+<link rel="stylesheet" href="css/eliwah.css?v=26">
+<link rel="stylesheet" href="css/mm.css?v=26">
+<link rel="stylesheet" href="css/finder.css?v=26">
 <!-- arriving from the project's logo build: the page starts on the project's own ground and lifts it -->
 <script>try{var e=JSON.parse(sessionStorage.getItem('app.enter')||'null');if(e){document.documentElement.classList.add('v-arrive','no-rise');document.documentElement.style.setProperty('--enter-ground',e.ground)}}catch(e){}</script>
 </head>
@@ -25,17 +30,17 @@
 <!-- arriving from a card (build 4): the card's logo is painted in the FIRST frame, exactly where the projects page left it, so the hand-over never blinks -->
 <script>try{var e=JSON.parse(sessionStorage.getItem('app.enter')||'null');if(e&&e.logo&&e.rect){var d=document.createElement('div');d.className='vlogo';d.setAttribute('aria-hidden','true');d.style.cssText='left:'+e.rect.l+'px;top:'+e.rect.t+'px;width:'+e.rect.w+'px;height:'+e.rect.h+'px';d.innerHTML=e.logo;document.body.appendChild(d)}}catch(x){}</script>
 <div id="app"></div>
-<script src="js/config.js?v=25"></script>
-<script src="js/mm/auth.js?v=25"></script>
-<script src="js/core.js?v=25"></script>
-<script src="js/units.js?v=25"></script>
-<script src="js/prices.js?v=25"></script>
-<script src="js/eliwah-units.js?v=25"></script>
-<script src="js/payplan.js?v=25"></script>
-<script src="js/offer.js?v=25"></script>
-<script src="js/finder-eliwah.js?v=25"></script>
-<script src="js/finder.js?v=25"></script>
-<script src="js/live-lists.js?v=25"></script>
-<script src="js/project.js?v=25"></script>
+<script src="js/config.js?v=26"></script>
+<script src="js/mm/auth.js?v=26"></script>
+<script src="js/core.js?v=26"></script>
+<script src="js/units.js?v=26"></script>
+<script src="js/prices.js?v=26"></script>
+<script src="js/eliwah-units.js?v=26"></script>
+<script src="js/payplan.js?v=26"></script>
+<script src="js/offer.js?v=26"></script>
+<script src="js/finder-eliwah.js?v=26"></script>
+<script src="js/finder.js?v=26"></script>
+<script src="js/live-lists.js?v=26"></script>
+<script src="js/project.js?v=26"></script>
 </body>
 </html>
