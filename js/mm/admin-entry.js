@@ -25,12 +25,13 @@
 
   MM.adminEntry = function (X) {
     var t = MM.t, esc = X.esc, nm = X.nm, AR = MM.isArabic, $ = X.$, ARROW = AR ? ' ← ' : ' → ';
-    var KIND = { offer: t('Special request'), broadcast: t('Broadcast'), orientation: t('Orientation'), workshop: t('Workshop'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation') };
+    var KIND = { direct: t('Direct client'), offer: t('Special request'), broadcast: t('Broadcast'), orientation: t('Orientation'), workshop: t('Workshop'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation') };
     var ADDT = { offer: t('Add a special request'), broadcast: t('Add a broadcast'), orientation: t('Add an orientation'), workshop: t('Add a workshop'), meeting: t('Add a meeting'), reservation: t('Add a reservation'), contract: t('Add a contract') };
     var WHYC = ['Client withdrew', 'Payment not made', 'Moved to another unit', 'Other'];
     var PAGE = 100;
 
-    function kindOf(e) { return e.kind === 'offer' && !e.company_id ? 'broadcast' : e.kind; }
+    /* ELIWAH 13 Dec 2026: an offer to a direct client (db/apply-11.js) is neither a broadcast nor a request */
+    function kindOf(e) { return e.kind === 'offer' && e.client_name ? 'direct' : e.kind === 'offer' && !e.company_id ? 'broadcast' : e.kind; }
     function coName(id) { var c = X.companies().filter(function (x) { return x.id === id; })[0]; return c ? c.name : id ? t('a company no longer listed') : ''; }
     function pName(id) { var p = X.person(id); return p ? p.name : ''; }
     function teamName(id) { var p = X.person(id), tm = p && X.team(p.team_id); return tm ? X.teamLabel(tm) : ''; }
@@ -64,9 +65,9 @@
 
     /* ==== THE HISTORY ==== */
     var H = { rows: [], more: true, busy: false, failed: false, filter: 'all', find: '', seq: 0, started: false };
-    var CH = [['all', t('All')], ['offer', t('Requests')], ['broadcast', t('Broadcasts')], ['visit', t('Visits')], ['meeting', t('Meetings')], ['reservation', t('Reservations')], ['contract', t('Contracts')], ['cancel', t('Cancelled')], ['corr', t('Corrected')], ['removed', t('Removed')], ['handed', t('Handed over')]];
+    var CH = [['all', t('All')], ['offer', t('Requests')], ['broadcast', t('Broadcasts')], ['direct', t('Direct clients')], ['visit', t('Visits')], ['meeting', t('Meetings')], ['reservation', t('Reservations')], ['contract', t('Contracts')], ['cancel', t('Cancelled')], ['corr', t('Corrected')], ['removed', t('Removed')], ['handed', t('Handed over')]];
     var AUD = { removed: 'in.(remove,take_back)', handed: 'eq.hand_over' };
-    var Q = { offer: '&kind=eq.offer&company_id=not.is.null', broadcast: '&kind=eq.offer&company_id=is.null', visit: '&kind=in.(orientation,workshop)', meeting: '&kind=eq.meeting', reservation: '&kind=eq.reservation', contract: '&kind=eq.contract', cancel: '&kind=eq.cancel', corr: '&corrected=not.is.null' };
+    var Q = { offer: '&kind=eq.offer&company_id=not.is.null', broadcast: '&kind=eq.offer&company_id=is.null&client_name=is.null', direct: '&kind=eq.offer&client_name=not.is.null', visit: '&kind=in.(orientation,workshop)', meeting: '&kind=eq.meeting', reservation: '&kind=eq.reservation', contract: '&kind=eq.contract', cancel: '&kind=eq.cancel', corr: '&corrected=not.is.null' };
     function findQ() {
       var q = H.find.trim(); if (!q) return '';
       var or = [], cos = MM.nameFind(X.companies().filter(function (c) { return !c.merged_into; }), q, function (c) { return c.name; }).slice(0, 40).map(function (x) { return x.item.id; }),
@@ -148,7 +149,7 @@
         plan: e.plan || '', pd: e.plan_down == null ? null : Number(e.plan_down), py: e.plan_years == null ? null : Number(e.plan_years), online: !!e.online, via: e.channel || '', why: e.why || '' };
     }
     function fields(k) {
-      var f = [['kind', t('What')]]; if (k !== 'broadcast') f.push(['company', t('Company')]);
+      var f = [['kind', t('What')]]; if (k !== 'broadcast' && k !== 'direct') f.push(['company', t('Company')]);
       f.push(['person', t('Sales agent')]);
       if (/orient|work/.test(k)) f.push(['person2', t('Also went')]); else if (/reserv|contract|cancel/.test(k)) f.push(['person2', t('Split with')]);
       f.push(['date', t('Date')], ['time', t('Time')]);
@@ -225,7 +226,7 @@
     }
     function check() {
       var d = ED.d, n = nowCairo(), m = ED.mate;
-      if (d.type !== 'broadcast' && !d.co) return t('Choose the company.');
+      if (d.type !== 'broadcast' && d.type !== 'direct' && !d.co) return t('Choose the company.');
       if (!d.who) return t('Choose the sales agent.');
       if (d.who2 && d.who2 === d.who) return t('The two names are the same person.');
       if (!d.date) return t('Choose the date.');

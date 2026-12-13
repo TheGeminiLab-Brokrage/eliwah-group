@@ -56,6 +56,10 @@
     var s = String(name || '').toLowerCase(), m = /([0-9]+)/.exec(s);
     return /lower ground/.test(s) ? 'lower' : /ground/.test(s) ? 'ground' : m ? 'f' + m[1] : s;
   }
+  /* SHARED UNITS (13 Dec 2026): Key Mall's own list marks them ("shared or free": C307A, C307B, A804B ...), and every unit it
+     marks shared, and only those, has a letter after its number. Circle's lists have no such column; its split units carry
+     the same letter (C230A, A532A). So: a code ending in a number and a letter is a shared unit. */
+  function isShared(code) { return /[0-9][A-Za-z]$/.test(String(code || '').trim()); }
   /* a line's floors -> the finder's rows. The page's own rules decide: sellable(u) and its price (priceOf). */
   function units(book, ids, sellable, priceOf, typeWord) {
     var out = [];
@@ -64,10 +68,10 @@
       (pl.units || []).forEach(function (u) {
         var v = (priceOf(pl, u) || {}).v || null;
         out.push({ code: u.code, building: id, fid: floorId(pl.name), area: u.m2 || null, listPrice: v,
-                   status: u.status, sellable: !!(sellable(u) && v > 0), type: typeWord, u: u });
+                   status: u.status, sellable: !!(sellable(u) && v > 0), type: typeWord, u: u, shared: isShared(u.code) });
       });
     });
     return out;
   }
-  root.ELI_FINDER = { units: units, floorId: floorId };
+  root.ELI_FINDER = { units: units, floorId: floorId, isShared: isShared };
 }(window));

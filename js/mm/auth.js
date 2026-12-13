@@ -422,7 +422,10 @@
       /* build 221: each unit's type, building, floor, size and price as they are now (js/lineflow.js offerFacts) */
       p_units: o.units && o.units.length ? o.units : undefined,
       /* ELIWAH build 19: the project the offer is from (db/apply-09.js); left out when the page did not say */
-      p_project: o.project ? String(o.project).slice(0, 40) : undefined });
+      p_project: o.project ? String(o.project).slice(0, 40) : undefined,
+      /* ELIWAH 13 Dec 2026: a DIRECT CLIENT (name, optional CRM ID: no company, never a broadcast) and the MARGIN (db/apply-11.js) */
+      direct: o.direct && o.direct.name ? { name: String(o.direct.name).trim().slice(0, 80), crm: o.direct.crm ? String(o.direct.crm).trim().slice(0, 40) : null } : undefined,
+      margin: o.margin ? { pct: o.margin, list: o.listValue || null } : undefined });
     setQueued(q.slice(-200));
     if (!hold) flushOffers();
     return ref;
@@ -440,10 +443,13 @@
       if (i >= mine.length) { flushing = false; flushOffers(); return; }   /* an offer sent meanwhile */
       var r = mine[i], body = {};
       tried[r.p_client_ref] = true;
-      Object.keys(r).forEach(function (k) { if (k !== 'by' && k !== 'hold' && k !== 'propose') body[k] = r[k]; });
+      Object.keys(r).forEach(function (k) { if (k !== 'by' && k !== 'hold' && k !== 'propose' && k !== 'direct' && k !== 'margin') body[k] = r[k]; });
+      if (r.direct) { delete body.p_company; body.p_client_name = r.direct.name; if (r.direct.crm) body.p_client_crm = r.direct.crm; if (r.margin) { body.p_margin = r.margin.pct; body.p_list_value = r.margin.list; } }
       var refusedForGood = function (x) { return !!(x.body && /MM_/.test(String(x.body.message || ''))); };
       var save = function () {
-        return call('/rest/v1/rpc/mm_log_offer', { method: 'POST', body: body }).then(function (x) {
+        return call('/rest/v1/rpc/' + (r.direct ? 'mm_log_direct' : 'mm_log_offer'), { method: 'POST', body: body }).then(function (x) {
+          /* the margin of a broker's offer or a broadcast, once the store has it (a direct client's goes with it) */
+          if (x.status === 200 && r.margin && !r.direct) call('/rest/v1/rpc/mm_offer_margin', { method: 'POST', body: { p_client_ref: r.p_client_ref, p_margin: r.margin.pct, p_list_value: r.margin.list } });
           /* a store that does not take the units yet answers "no such function" (404): sent without them */
           if (x.status === 404 && body.p_units) { delete body.p_units; return save(); }
           /* saved, or refused for good (the store's own code): either way it does not wait any longer */

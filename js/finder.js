@@ -186,7 +186,7 @@
     body.appendChild(result);
     paneUnit.appendChild(el('p', 'fd-wait', t('Loading units…')));
 
-    var S = { sizes: [], floors: [], facets: {}, min: null, max: null, hold: false, cash: null, quarter: null };
+    var S = { sizes: [], floors: [], facets: {}, min: null, max: null, hold: false, cash: null, quarter: null, shared: 'any' };
     var units = [], listeners = [], chips = [];
     var pickBuilding = null, showUnit = null, showAll = false, sendOptions = null, optionsShown = null;
     var has = function (a, v) { return a.indexOf(v) >= 0; };
@@ -246,14 +246,17 @@
     /* "Active" = the salesperson asked for something. Available-only is
        the default, not a question, so on its own it lights nothing. */
     function active() {
-      return !!(S.sizes.length || S.floors.length || S.max || S.min || S.hold || budgetOn() ||
+      return !!(S.sizes.length || S.floors.length || S.max || S.min || S.hold || S.shared !== 'any' || budgetOn() ||
         facets.some(function (f) { return chosen(f).length; }));
     }
 
     /* Available is the sellable test itself, so a status the app does not
        know is never searched as available. On hold is shown when asked
        for (salespeople check holds); it is never opened as an offer. */
-    function statusOk(u) { return u.sellable || (S.hold && u.status === 'On hold'); }
+    /* ELIWAH 13 Dec 2026 (his ask: "the client does not want a shared unit"): whole units only, or shared only. A unit's
+       `shared` comes from the page (js/finder-eliwah.js). */
+    function sharedOk(u) { return S.shared === 'any' || (S.shared === 'only' ? !!u.shared : !u.shared); }
+    function statusOk(u) { return (u.sellable || (S.hold && u.status === 'On hold')) && sharedOk(u); }
     function sizeOk(u) {
       if (!S.sizes.length) return true;
       return S.sizes.some(function (k) {
@@ -552,6 +555,11 @@
       /* -- applies to both -- */
       var holds = units.filter(function (u) { return u.status === 'On hold'; }).length;
       if (holds) row(shared, t('Show'), [chip(t('Include on hold') + ' · ' + holds, function () { return S.hold; }, function () { S.hold = !S.hold; })]);
+      var shares = units.filter(function (u) { return u.shared && u.sellable; }).length, wholes = units.filter(function (u) { return !u.shared && u.sellable; }).length;
+      if (shares) row(shared, t('Shared units'), [
+        chip(t('No shared units') + ' · ' + wholes, function () { return S.shared === 'whole'; }, function () { S.shared = S.shared === 'whole' ? 'any' : 'whole'; }),
+        chip(t('Shared only') + ' · ' + shares, function () { return S.shared === 'only'; }, function () { S.shared = S.shared === 'only' ? 'any' : 'only'; })
+      ]);
     }
 
     /* ---- options follow each other (Ayyam, round 3). A chosen option
@@ -641,6 +649,7 @@
       if (S.cash !== null) bits.push(t('cash {v}', { v: short(S.cash) }));
       if (S.quarter !== null) bits.push(t('{v} a quarter', { v: short(S.quarter) }));
       if (S.hold) bits.push(t('+ on hold'));
+      if (S.shared === 'whole') bits.push(t('no shared units')); else if (S.shared === 'only') bits.push(t('shared units only'));
       return bits.filter(Boolean).join(' · ');
     }
     function where(u) { return o.place ? o.place(u) : nameOf(u.building) + ' · ' + flFull(u.fid) + ' · ' + u.code; }
@@ -949,7 +958,7 @@
     }
     toggle.addEventListener('click', function () { setOpen(body.hidden); });
     clear.addEventListener('click', function () {
-      S.sizes = []; S.floors = []; S.facets = {}; S.min = null; S.max = null; S.hold = false; S.cash = null; S.quarter = null;
+      S.sizes = []; S.floors = []; S.facets = {}; S.min = null; S.max = null; S.hold = false; S.shared = 'any'; S.cash = null; S.quarter = null;
       boxes.forEach(function (b) { b.input.value = ''; });
       showAll = false;
       changed();

@@ -120,15 +120,22 @@
     var card = el('div', 'q-unitcard');
     var area = u.outM2 ? [[many ? 'Total indoor area' : 'Indoor area', m2(u.m2) + ' m²'], [many ? 'Total outdoor area' : 'Outdoor area', m2(u.outM2) + ' m²']]
       : [[many ? 'Total area' : 'Area', m2(u.m2) + ' m²']];
-    [[many ? 'Units' : 'Unit', ctx.unitName], ['Floor', ctx.pl.name], ['Type', many ? u.multi.length + ' ' + ctx.use[1] + ', offered as one' : ctx.use[0]]].concat(area)
-      .concat(ctx.price ? [[many ? 'Total price' : 'Price', 'EGP ' + money(ctx.price)]] : [])
-      .concat(ctx.price && !u.outM2 ? [['Price per m²', money(ctx.price / u.m2) + ' EGP/m²']] : [])
-      .forEach(function (x) {
-        var c = el('div');
-        c.appendChild(el('span', 'q-lab', x[0]));
-        c.appendChild(el('span', 'q-v', x[1]));
-        card.appendChild(c);
-      });
+    /* ELIWAH 13 Dec 2026 (the margin, Najm's rule): the list price is kept; ctx.price is what this offer sends */
+    if (ctx.listPrice === undefined) ctx.listPrice = ctx.price;
+    ctx.price = ctx.listPrice; ctx.margin = 0;
+    function paintCard() {
+      card.textContent = '';
+      [[many ? 'Units' : 'Unit', ctx.unitName], ['Floor', ctx.pl.name], ['Type', many ? u.multi.length + ' ' + ctx.use[1] + ', offered as one' : ctx.use[0]]].concat(area)
+        .concat(ctx.price ? [[many ? 'Total price' : 'Price', 'EGP ' + money(ctx.price)]] : [])
+        .concat(ctx.price && !u.outM2 ? [['Price per m²', money(ctx.price / u.m2) + ' EGP/m²']] : [])
+        .forEach(function (x) {
+          var c = el('div');
+          c.appendChild(el('span', 'q-lab', x[0]));
+          c.appendChild(el('span', 'q-v', x[1]));
+          card.appendChild(c);
+        });
+    }
+    paintCard();
     detail.appendChild(card);
     var assume = el('ul', 'q-assume');
     assume.appendChild(el('li', null, (ctx.price ? 'Price, area' : 'Area') + ' and status from ' + ctx.who + '’s unit list' +
@@ -149,6 +156,37 @@
     var keep = 'eliwah.plan.' + p.id, planId = null;
     try { planId = localStorage.getItem(keep); } catch (e) {}
     if (!plans.some(function (x) { return x.id === planId; })) planId = plans[0].id;
+    /* THE MARGIN (Muhanad, 13 Dec 2026: "the same feature we had in the Najm app"; Najm 17 Nov 2026): a sales agent may
+       raise the price by 5 to 15 percent, whole steps, to keep room for an exception later. The raised price then IS the
+       price: the plan, the instalments, the PDF and the post all come from it, and nothing the client sees says it was
+       raised. Off each time a unit opens (fail closed); the percent last chosen is kept. Only the agent sees the list price. */
+    var MG = { min: 5, max: 15 }, mg = { on: false, pct: 7 };
+    try { var kp = Number(localStorage.getItem('eliwah.margin.pct')); if (kp >= MG.min && kp <= MG.max) mg.pct = kp; } catch (e) {}
+    var mBox = el('div', 'q-mg');
+    var mHead = el('button', 'q-mg-row'); mHead.type = 'button'; mHead.setAttribute('role', 'switch');
+    var mTx = el('span', 'q-mg-tx'); mTx.appendChild(el('b', null, 'Add a margin')); mTx.appendChild(el('span', null, 'Room for an exception later'));
+    mHead.appendChild(mTx); mHead.appendChild(el('span', 'q-mg-sw'));
+    mBox.appendChild(mHead);
+    var mBody = el('div', 'q-mg-body');
+    var mBig = el('p', 'q-mg-big'), mRg = el('input', 'q-mg-rg'), mSum = el('p', 'q-mg-sum');
+    mRg.type = 'range'; mRg.min = MG.min; mRg.max = MG.max; mRg.step = 1; mRg.setAttribute('aria-label', 'Margin on the price, percent');
+    var mTicks = el('div', 'q-mg-ticks');
+    for (var mi = MG.min; mi <= MG.max; mi++) mTicks.appendChild(el('span'));
+    mBody.appendChild(mBig); mBody.appendChild(mRg); mBody.appendChild(mTicks); mBody.appendChild(mSum);
+    mBox.appendChild(mBody);
+    detail.appendChild(mBox);
+    function paintMargin() {
+      mBox.classList.toggle('on', mg.on); mHead.setAttribute('aria-checked', String(mg.on)); mBody.hidden = !mg.on;
+      mRg.value = mg.pct; mRg.style.setProperty('--f', ((mg.pct - MG.min) / (MG.max - MG.min) * 100) + '%');
+      [].forEach.call(mTicks.children, function (x, j) { var v = j + MG.min; x.textContent = v === mg.pct || v === MG.min || v === 10 || v === MG.max ? v + '%' : '·'; x.className = v === mg.pct ? 'on' : ''; });
+      ctx.margin = mg.on ? mg.pct : 0;
+      ctx.price = mg.on ? Math.round(ctx.listPrice * (1 + mg.pct / 100)) : ctx.listPrice;
+      mBig.textContent = '+' + mg.pct + '% · + EGP ' + money(ctx.price - ctx.listPrice);
+      mSum.textContent = 'List price EGP ' + money(ctx.listPrice) + ' · only you see this';
+    }
+    function marginChanged() { paintMargin(); paintCard(); if (ps.value) draw(); }
+    mHead.addEventListener('click', function () { mg.on = !mg.on; marginChanged(); });
+    mRg.addEventListener('input', function () { mg.pct = Number(mRg.value); try { localStorage.setItem('eliwah.margin.pct', String(mg.pct)); } catch (e) {} marginChanged(); });
     detail.appendChild(el('p', 'q-k', 'Payment plan'));
     var ps = el('select', 'q-select q-plansel');
     ps.setAttribute('aria-label', 'Payment plan');
@@ -204,6 +242,7 @@
       figures.appendChild(table(s));
     }
     ps.addEventListener('change', draw);
+    paintMargin();
     draw();
     /* for the walks: the offer this card would send now */
     ELI.offerNow = function () { return current && { ctx: ctx, pl: current.pl, s: current.s }; };
@@ -359,6 +398,7 @@
     });
     var key = facts.map(function (x) { return x.c + ':' + p.plans + '-' + c.pl.id; }).sort().join('+');
     var row = { company: who.audience === 'broker' ? who.company : null, propose: !!(who.audience === 'broker' && who.isNew), product: product,
+      direct: who.audience === 'direct' ? who.client : undefined, margin: ctx.margin || undefined, listValue: ctx.margin ? ctx.listPrice : undefined,
       project: p.id, channel: channel, unit: u.multi ? null : facts[0].c, area: u.multi ? null : u.m2, value: ctx.price || null, key: key, units: facts };
     var ref = null;
     return function (stage) {
@@ -398,6 +438,44 @@
     card.appendChild(el('p', 'q-k', 'Before you send'));
     var h = el('h3', null, 'Who is this offer for?'); h.id = 'qWhoH';
     card.appendChild(h);
+    /* TWO SIDES (Muhanad, 13 Dec 2026: "a swipe that allows the user to lock the offer for a direct client, not a brokerage
+       company: he must write the client name, and an optional entry, the client ID in his CRM"; Najm's, 17 Nov 2026).
+       A tap or a sideways swipe changes side. A direct client is never a broadcast or a special request; it is saved
+       with his name (db/apply-11.js). A sales agent's only: a manager never sells in his own name. */
+    var SESS = root.MM && MM.auth && MM.auth.current ? MM.auth.current() : null;
+    var SIDES = !(SESS && SESS.role && SESS.role !== 'sales');
+    var seg = el('div', 'q-seg'); seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Who the offer is for');
+    var segThumb = el('span', 'q-seg-thumb'); seg.appendChild(segThumb);
+    var sideTabs = ['Brokerage', 'Direct client'].map(function (w, i) {
+      var b = el('button', 'q-seg-tab', w); b.type = 'button'; b.setAttribute('role', 'tab');
+      b.addEventListener('click', function () { toSide(i); });
+      seg.appendChild(b); return b;
+    });
+    if (SIDES) card.appendChild(seg);
+    var dc = el('div', 'q-who-dc'); dc.hidden = true;
+    var dcL1 = el('label', 'q-k', 'Client name'); dcL1.setAttribute('for', 'qDcName');
+    var dcName = el('input', 'q-select q-who-in'); dcName.id = 'qDcName'; dcName.type = 'text'; dcName.autocomplete = 'off'; dcName.placeholder = 'Full name'; dcName.maxLength = 80;
+    var dcL2 = el('label', 'q-k', 'Client ID in your CRM (optional)'); dcL2.setAttribute('for', 'qDcCrm');
+    var dcCrm = el('input', 'q-select q-who-in'); dcCrm.id = 'qDcCrm'; dcCrm.type = 'text'; dcCrm.autocomplete = 'off'; dcCrm.placeholder = 'e.g. 48213'; dcCrm.maxLength = 40;
+    [dcL1, dcName, dcL2, dcCrm].forEach(function (x) { dc.appendChild(x); });
+    dc.appendChild(el('p', 'q-who-note', 'Saved to your activity as a direct client. Not a broadcast, not a company request.'));
+    var side = 0;
+    function toSide(i) {
+      side = i;
+      seg.classList.toggle('two', i === 1);
+      sideTabs.forEach(function (b, j) { b.setAttribute('aria-selected', String(j === i)); });
+      opts.hidden = i === 1; dc.hidden = i !== 1;
+      if (i === 1) { audience = 'direct'; co.hidden = true; if (!fmtPicked) setFormat('pdf', false); }
+      else { audience = null; [].forEach.call(opts.children, function (b) { b.setAttribute('aria-pressed', 'false'); }); co.hidden = true; }
+      check();
+    }
+    var sx = null, sy = null;
+    card.addEventListener('touchstart', function (e) { if (!SIDES || e.target.closest('input')) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    card.addEventListener('touchend', function (e) {
+      if (sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) toSide(dx < 0 ? 1 : 0);
+    }, { passive: true });
     var opts = el('div', 'q-who-opts');
     function opt(a, title, sub) {
       var b = el('button', 'q-who-opt'); b.type = 'button'; b.dataset.a = a; b.setAttribute('aria-pressed', 'false');
@@ -428,6 +506,8 @@
     co.appendChild(coNote);
     var newNote = el('p', 'q-who-note'); newNote.hidden = true; co.appendChild(newNote);
     card.appendChild(co);
+    card.appendChild(dc);
+    dcName.addEventListener('input', function () { check(); });
     function listed(v) { var w = String(v || '').trim().toLowerCase(); for (var i = 0; i < names.length; i++) if (names[i].trim().toLowerCase() === w) return names[i]; return null; }
     function matches() {
       var q = inp.value.trim();
@@ -450,7 +530,7 @@
       });
       if (typed.length >= 2 && !listed(typed)) {
         if (A.mayPropose()) {
-          var add = el('li', 'q-who-item q-who-new', 'Not on the list? Send “' + typed + '” to the admin for approval'); add.setAttribute('role', 'option');
+          var add = el('li', 'q-who-item q-who-new', '+ Add “' + typed + '” as a new company (the admin approves it)'); add.setAttribute('role', 'option');
           add.addEventListener('pointerdown', function (e) {
             e.preventDefault(); fresh = typed; drop.hidden = true;
             newNote.hidden = false; newNote.textContent = '“' + typed + '” goes to the admin for approval. If it is a listed company spelled differently, it counts against you: ' + A.wrongNames() + ' of 3 so far.';
@@ -542,7 +622,7 @@
     function check() {
       var waitPdf = pending[lang] && format === 'pdf';
       go2.textContent = waitPdf ? 'Preparing the offer PDF…' : format === 'post' ? 'Make the post' : 'Continue to WhatsApp';
-      go2.disabled = !!waitPdf || !audience || !format || (audience === 'broker' && !inp.value.trim()) ||
+      go2.disabled = !!waitPdf || !audience || !format || (audience === 'broker' && !inp.value.trim()) || (audience === 'direct' && !dcName.value.trim()) ||
         (STORE && audience === 'broker' && !listed(inp.value) && fresh !== inp.value.trim());
     }
     inp.addEventListener('input', check);
@@ -558,13 +638,15 @@
     go2.addEventListener('click', function () {
       var who = { audience: audience, company: audience === 'broker' ? ((STORE && listed(inp.value)) || inp.value.trim()) : null, format: format, lang: lang };
       if (STORE && audience === 'broker' && !listed(inp.value)) who.isNew = true;
+      if (audience === 'direct') who.client = { name: dcName.value.trim().replace(/\s+/g, ' '), crm: dcCrm.value.trim() || null };
       try { sessionStorage.setItem(AUD_KEY, JSON.stringify(who)); } catch (e) {}
       close();
       then(who);
     });
     setLang(last && last.lang === 'ar' ? 'ar' : 'en');
     if (last && last.format) setFormat(last.format, true);
-    if (MKT) choose('marketing'); else if (last && last.audience !== 'marketing') choose(last.audience); else check();
+    if (SIDES) toSide(0);
+    if (MKT) choose('marketing'); else if (last && last.audience === 'direct' && SIDES) toSide(1); else if (last && last.audience !== 'marketing' && last.audience !== 'direct') choose(last.audience); else check();
     document.body.appendChild(box);
     void box.offsetWidth;
     box.classList.add('in');
@@ -734,7 +816,7 @@
     var dim = el('div', 'q-who-dim');
     var card = el('div', 'q-who-card q-post-card');
     var head = el('div', 'q-post-head'), hl = el('div');
-    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : who.audience === 'marketing' ? 'Marketing' : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
+    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : who.audience === 'direct' && who.client ? 'Direct client · ' + who.client.name : who.audience === 'marketing' ? 'Marketing' : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
     var h = el('h3', null, ctx.use[0] + ' ' + ctx.unitName); h.id = 'qPostH';
     hl.appendChild(h); head.appendChild(hl);
     var xb = el('button', 'q-post-x', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close');

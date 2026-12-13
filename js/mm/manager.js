@@ -286,6 +286,8 @@
   NOUN.day = ['day', 'days', 'يوم واحد', 'يومين', 'أيام', 'يوماً'];
   NOUN.special = ['special request', 'special requests', 'طلب خاص واحد', 'طلبان خاصان', 'طلبات خاصة', 'طلباً خاصاً'];
   NOUN.entry = ['entry', 'entries', 'إدخال واحد', 'إدخالان', 'إدخالات', 'إدخالاً'];
+  /* ELIWAH 13 Dec 2026 */
+  NOUN.client = ['direct client', 'direct clients', 'عميل مباشر واحد', 'عميلان مباشران', 'عملاء مباشرين', 'عميلاً مباشراً'];
   function count(n, k) {
     var N = NOUN[k];
     if (!AR) return n + ' ' + (n === 1 ? N[0] : N[1]);
@@ -296,7 +298,7 @@
   }
   var STATE = { active: t('Active'), quiet: t('Gone quiet'), inactive: t('Inactive'), never: t('Never asked') };
   var ORDER = ['active', 'quiet', 'inactive', 'never'];
-  var KIND = { special: t('Special request'), broadcast: t('Broadcast'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation'), orientation: t('Orientation'), workshop: t('Workshop') };
+  var KIND = { direct: t('Direct client'), special: t('Special request'), broadcast: t('Broadcast'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation'), orientation: t('Orientation'), workshop: t('Workshop') };
   /* ELIWAH (build 13): Eliwah's lines */
   var PROD = { 'Shops': t('Shops'), 'Clinics': t('Clinics'), 'Offices': t('Offices'), 'Service apartments': t('Service apartments') };
   var CH = { post: t('WhatsApp post'), pdf: t('Offer PDF') };
@@ -354,7 +356,7 @@
   /* H (the admin only): { keep, label, draw, sheet, shut, toast, entry, go, make, report, history } */
   function start(B, H) {
     started = true;
-    var TEAM = B.team, MGR = B.manager, SPAN = B.span, NOW = B.now;
+    var TEAM = B.team, MGR = B.manager, ROOTMGR = MGR, SPAN = B.span, NOW = B.now;
     /* `all` is the team's rows. `events` is what this page shows: the team's for the manager, and for a
        salesperson only the rows that carry his name (his own, a deal split with him, a visit he joined). */
     var ME = MY ? (B.me !== undefined ? B.me : MM.auth.member()) : -1, WHO = MY ? TEAM[ME] : MGR, all, events;
@@ -498,7 +500,7 @@
        it (the team, a company) a contract counts once, whole. The count of contracts stays one each: each
        of the two took part in it. */
     function tally(list, who) {
-      var o = { special: 0, broadcast: 0, meeting: 0, reservation: 0, contract: 0, cancel: 0, orientation: 0, workshop: 0, value: 0 };
+      var o = { direct: 0, special: 0, broadcast: 0, meeting: 0, reservation: 0, contract: 0, cancel: 0, orientation: 0, workshop: 0, value: 0 };
       list.forEach(function (e) { if (e.k === 'offer') o[e.c === null ? 'broadcast' : 'special']++; else o[e.k]++; if (e.k === 'contract') o.value += who !== undefined && e.m2 !== undefined ? e.v / 2 : e.v; });
       o.offers = o.special + o.broadcast;
       return o;
@@ -525,6 +527,9 @@
       A.tot = tally(crewPer, MY ? ME : undefined);
       A.byC = {}; book.forEach(function (c) { A.byC[c.id] = tally(inPer.filter(function (e) { return e.c === c.id; }), MY ? ME : undefined); });
       A.effective = book.filter(function (c) { return A.byC[c.id].meeting > 0; }).length;
+      /* ELIWAH 13 Dec 2026: the direct clients of these dates, and the companies the team (or he) sent to the admin */
+      A.direct = (B.directs || []).filter(function (e) { return inP(e) && (MY || !e.wait); }).sort(newest);
+      A.added = (B.opened || []).filter(function (x) { return x.d <= period.from && x.d >= period.to; });
       A.fresh = book.filter(function (c) { return c.first !== null && c.first <= period.from && c.first >= period.to; });
       A.people = TEAM.map(function (p, i) {
         var mine = crewPer.filter(function (e) { return e.m === i || e.m2 === i; });
@@ -815,7 +820,12 @@
     /* build 140: an offer sent for a sales agent says so wherever it is listed */
     function sentBy(e) { return MY ? t('sent by your manager') : e.by === B.me ? t('sent by you') : t('sent by {name}', { name: nm(TEAM[e.by] ? TEAM[e.by].name : '') }); }
     function people(e) { return e.wait ? (ADM ? nm(TEAM[e.m].name) + ' · ' + t('to hand over') : t('Sent by you · to hand over')) : isVisit(e) ? nm(TEAM[e.m].name) + (e.m2 !== undefined ? ' + ' + nm(TEAM[e.m2].name) : '') : e.m2 !== undefined ? t('{a} + {b} (split)', { a: nm(TEAM[e.m].name), b: nm(TEAM[e.m2].name) }) : nm(TEAM[e.m].name); }
-    function what(e) { return KIND[kindOf(e)] + (e.c !== null ? ' · ' + nm(book[e.c].name) : ''); }
+    function what(e) { return KIND[kindOf(e)] + (e.k === 'direct' && e.cl ? ' · ' + nm(e.cl.name) : e.c !== null && e.c !== undefined ? ' · ' + nm(book[e.c].name) : '') + mgChip(e); }
+    /* ELIWAH 13 Dec 2026 (Najm's margin): an offer sent raised says by how much, and the list price on a tap */
+    function mgChip(e) {
+      if (!e.mg) return '';
+      return ' <button class="why mgx" type="button" aria-expanded="false"><bdi>+' + e.mg + '%</bdi></button><span class="why-tip" role="note">' + esc(t('Sent {p}% above the list price', { p: e.mg }) + (e.lv ? ' · ' + t('list {a} · sent {b}', { a: money(e.lv), b: money(e.v || 0) }) : '')) + '</span>';
+    }
     /* build 129: HOW MANY TIMES A BROADCAST WENT, and what that means in plain words (Muhanad: "if the
        user hovers on it he gets an explanation ... in very simple words"). A laptop shows it on hover,
        a phone on a tap (the click handler at the foot of this file); the words sit in the page, so a
@@ -1236,9 +1246,35 @@
       return '<section class="card"><h2>' + t('Sales by company') + ' <em>' + periodName() + '</em></h2><div class="rows">' + A.salesByC.slice(0, 5).map(function (x) { return '<button class="row" type="button" data-c="' + x.c.id + '"><span class="nm">' + esc(x.c.name) + '</span><span class="val">' + mil(x.v) + '<small>' + t('EGP M') + '</small></span><span class="sub">' + count(x.n, 'contract') + '</span></button>'; }).join('') + '</div></section>';
     }
     function noMeetCount() { return book.filter(function (c) { return c.noMeet; }).length; }
+    /* ---- ELIWAH 13 Dec 2026, his word: DIRECT CLIENTS (offers locked to a client, not a brokerage: his name and the CRM
+       ID), and the COMPANIES THE SALES AGENTS ADDED (sent to the admin from an offer: "one of the positive activities that
+       shows the sales is opening new brokerage channels"). Both on the agent's page and the manager's, with a report. */
+    function addedState(x) { return x.state === 'waiting' ? t('Waiting for the admin') : x.state === 'approved' ? t('Approved') : x.state === 'joined' ? t('Same as {name}', { name: x.into }) : t('Switched off'); }
+    function directRow(e) {
+      return '<div class="row flat"><span class="nm">' + nm(e.cl.name) + (e.cl.crm ? ' <small>' + t('CRM {id}', { id: '<bdi>' + esc(e.cl.crm) + '</bdi>' }) + '</small>' : '') + mgChip(e) + '</span>' +
+        '<span class="val">' + (e.v ? mil(e.v) + '<small>' + t('EGP M') + '</small>' : '') + '</span>' +
+        '<span class="sub">' + [e.u ? nm(prod(e.p) + ' ' + e.u) : nm(prod(e.p)), MY ? '' : nm(TEAM[e.m].name), when(e)].filter(Boolean).join(' · ') + '</span></div>';
+    }
+    function addedRow(x) {
+      return '<div class="row flat"><span class="nm">' + nm(x.name) + '</span><span class="val"><small>' + esc(addedState(x)) + '</small></span>' +
+        '<span class="sub">' + (MY ? '' : nm(TEAM[x.m] ? TEAM[x.m].name : '') + ' · ') + fmt(x.d) + '</span></div>';
+    }
+    function cardDirect() {
+      var l = A.direct;
+      return '<section class="card"><h2>' + t('Direct clients') + ' <em>' + periodName() + '</em></h2>' +
+        (l.length ? '<p class="note">' + count(l.length, 'client') + '</p><div class="rows">' + l.slice(0, 5).map(directRow).join('') + '</div>' +
+          (l.length > 5 ? '<button class="go" type="button" data-go="direct"><span>' + t('See all direct clients') + '</span><b>' + l.length + '</b></button>' : '') + dlBtn('direct', t('Direct clients report'))
+          : '<p class="note">' + (MY ? t('No offer to a direct client in these dates. When you send an offer, swipe to “Direct client”.') : t('No offer to a direct client in these dates.')) + '</p>') + '</section>';
+    }
+    function openExtra(key) {
+      var l = key === 'direct' ? A.direct : A.added;
+      showSheet('<div><h3>' + (key === 'direct' ? t('Direct clients') : MY ? t('Companies you added') : t('Added by your team')) + '</h3><p class="role">' + periodName() + ' · ' + l.length + '</p></div>' +
+        (key === 'added' ? '<p class="note">' + t('Brokerage companies sent to the admin from an offer. The request counted as usual; the admin approves the name.') + '</p>' : '') +
+        (l.length ? '<div class="rows">' + l.map(key === 'direct' ? directRow : addedRow).join('') + '</div>' + dlBtn(key, key === 'direct' ? t('Direct clients report') : t('Added companies report')) : '<p class="note">' + t('Nothing in these dates.') + '</p>'));
+    }
     function cardLook() {
       return '<section class="card"><h2>' + t('Worth a look') + ' <em>' + t('as of today') + '</em></h2><div>' +
-        [['quiet', t('Gone quiet'), count4.quiet], ['nomeet', t('Many requests, no meeting'), noMeetCount()], ['never', t('Never asked'), count4.never], ['fresh', t('New in these dates'), A.fresh.length]].map(function (g, i) { return '<button class="go' + (i ? '' : ' first') + '" type="button" data-go="' + g[0] + '"><span>' + g[1] + '</span><b>' + g[2] + '</b></button>'; }).join('') + '</div></section>';
+        [['effective', t('Effective · brought a meeting'), A.effective], ['quiet', t('Gone quiet'), count4.quiet], ['nomeet', t('Many requests, no meeting'), noMeetCount()], ['never', t('Never asked'), count4.never], ['fresh', t('New in these dates'), A.fresh.length], ['added', t('Added by your team'), A.added.length]].map(function (g, i) { return '<button class="go' + (i ? '' : ' first') + '" type="button" data-go="' + g[0] + '"><span>' + g[1] + '</span><b>' + g[2] + '</b></button>'; }).join('') + '</div></section>';
     }
     function fate(e) { return e.k === 'cancel' ? ' · ' + WHYL[e.why] : e.k !== 'reservation' ? '' : e.end === 'cancel' ? ' · ' + t('later cancelled, {date}', { date: fmt(e.endD) }) : e.end === 'contract' ? ' · ' + t('became a contract') : ' · ' + t('still open'); }
     function dealRow(e) {
@@ -2330,9 +2366,10 @@
         }).join('') + '</div>' +
         '<div class="two186"><button type="button" class="mini186" data-s="orientation"><b>' + n.orientation + '</b><span>' + t('Orientations') + '</span>' + (n.orientation ? '<small>' + t('{n} led to a request', { n: A.led.orientation }) + '</small>' : '') + '</button>' +
         '<button type="button" class="mini186" data-s="workshop"><b>' + n.workshop + '</b><span>' + t('Workshops') + '</span>' + (n.workshop ? '<small>' + t('{n} led to a meeting', { n: A.led.workshop }) + '</small>' : '') + '</button></div>' +
-        '<button class="go" type="button" data-go="effective"><span>' + t('Companies that brought a meeting') + '</span><b>' + eff + '</b></button></section>';
+        '<button class="go" type="button" data-go="effective"><span>' + t('Effective companies') + '<small>' + t('brought a meeting') + '</small></span><b>' + eff + '</b></button>' +
+        '<button class="go" type="button" data-go="added"><span>' + t('Companies you added') + '<small>' + t('sent to the admin from an offer') + '</small></span><b>' + A.added.length + '</b></button></section>';
     }
-    function my186() { return head186() + card186Sales() + card186Curve() + card186Reach() + card186Ring() + card186Path() + cardEntered(); }
+    function my186() { return head186() + card186Sales() + card186Curve() + card186Reach() + card186Ring() + card186Path() + cardDirect() + cardEntered(); }
 
     var SCREENS = {
       /* a salesperson's one page of figures: sales, the six tiles, his companies, what he entered */
@@ -2351,7 +2388,7 @@
       },
       team: function () {
         var n = A.tot;
-        return head(t('Team')) + cardTeamSales() + cardWeek() + cardTeam() + cardSentLink() + cardDeals() + cardFeed();
+        return head(t('Team')) + cardTeamSales() + cardWeek() + cardTeam() + cardSentLink() + cardDeals() + cardDirect() + cardFeed();
       },
       /* build 230 (Muhanad, 7 Dec 2026: "calmer Analysis tab"): two doors, not twelve rows and one per sales agent.
          Make a report holds every report the rows offered (ABOUT); Compare puts sales agents side by side. */
@@ -2876,8 +2913,10 @@
 
     function makeReport(name, kind, answer, tiles, sections, coverChart) {
       var made = new Date(), year = B.dateOf(0).getFullYear();
+      /* ELIWAH 13 Dec 2026: a sales agent's own report (direct clients, companies added) is in his name */
+      var MGR = MY ? (TEAM[ME] || { name: '', title: '', code: '' }) : ROOTMGR;
       var rep = { title: name, kind: t('Team Pulse') + ' · ' + kind, range: rangeText(),
-        subtitle: ADM ? [H.label(), count(OWN, 'salesperson'), rangeText()].join(' · ') : t('{name}’s team · {n} · {dates}', { name: MGR.name, n: count(OWN, 'salesperson'), dates: rangeText() }),
+        subtitle: ADM ? [H.label(), count(OWN, 'salesperson'), rangeText()].join(' · ') : MY ? [MGR.name, rangeText()].join(' · ') : t('{name}’s team · {n} · {dates}', { name: MGR.name, n: count(OWN, 'salesperson'), dates: rangeText() }),
         by: t('Prepared by {name}, {title} · {date}', { name: MGR.name, title: ADM ? t('Admin') : title(MGR.title), date: fmt(0) + ' ' + year }),
         /* only the demo book is marked: on the store the figures are the team's own (js/report.js and js/xlsx.js draw the mark only when this is set) */
         demo: B.demo ? t('DEMO FIGURES. The activity in this file is invented for the demonstration.') : '', rtl: AR,
@@ -2886,7 +2925,7 @@
           by: MM.tEn('Prepared by {name}, {title} · {date}', { name: MGR.name, title: ADM ? 'Admin' : (MGR.title || ''), date: fmtEn(0) + ' ' + year }),
           demo: B.demo ? 'DEMO FIGURES. The activity in this file is invented for the demonstration.' : '' },
         answer: answer, summary: tiles, tilesMax: ADM ? 10 : 6, coverChart: coverChart, sections: sections,
-        meta: [[t('Dates'), rangeText()], [t('Made on'), made, 'datetime'], [t('Prepared by'), MGR.name + (MGR.code ? ' (' + MGR.code + ')' : '')], [t('What it covers'), ADM ? H.label() : t('Your team’s activity only')]],
+        meta: [[t('Dates'), rangeText()], [t('Made on'), made, 'datetime'], [t('Prepared by'), MGR.name + (MGR.code ? ' (' + MGR.code + ')' : '')], [t('What it covers'), ADM ? H.label() : MY ? t('Your own activity') : t('Your team’s activity only')]],
         labels: { summary: t('In these dates'), summarySheet: t('Summary'), analysis: t('What it shows'), demoFoot: t('DEMO FIGURES'), page: t('Page {n} of {m}'), continued: t('continued'), none: t('Nothing in these dates.'),
           /* build 145, look B */ where: t('Where it is in the app'), how: t('How it is counted'), sentence: t('In one sentence'), contents: t('In this report'), andMore: t('{n} more inside') },
         tables: [], notes: answer ? [answer] : [] };
@@ -2911,6 +2950,8 @@
       var at = key.indexOf(':'), kind = at === -1 ? key : key.slice(0, at), arg = at === -1 ? '' : key.slice(at + 1), p, c;
       if (kind === 'state') return [TABN.companies, chipName(arg)];
       if (kind === 'effective' || kind === 'nomeet' || kind === 'fresh') return [TABN.companies, chipName(kind)];
+      if (kind === 'direct') return MY ? [t('My activity'), t('Direct clients')] : [TABN.team, t('Direct clients')];
+      if (kind === 'added') return MY ? [t('My activity'), t('Companies you added')] : [TABN.companies, t('Added by your team')];
       if (kind === 'deals' || kind === 'cancels') return [TABN.team, t('Reservations, contracts, cancellations')];
       if (kind === 'team') return [TABN.analysis, t('Whole team')];
       if (kind === 'cmp') return [TABN.team, t('Compare sales agents')];
@@ -2934,6 +2975,22 @@
       if (kind === 'state' && STATE[arg]) {
         name = arg === 'active' ? t('Active companies') : STATE[arg]; list = companyMatches(arg);
         return makeReport(name, t('Companies'), inList(list), listTiles(name, list, arg), [secRank(arg, name, STATE_TEXT[arg], list)], stateDonut());
+      }
+      if (kind === 'direct') {
+        name = t('Direct clients'); list = A.direct;
+        return makeReport(name, t('Direct clients'), t('{n} in these dates.', { n: count(list.length, 'client') }),
+          [[name, list.length], [t('Sent with a margin'), list.filter(function (e) { return e.mg; }).length]],
+          [{ where: whereOf('direct'), kicker: t('List'), title: name, text: [t('Offers locked to a client of the sales agent, not to a brokerage company. Never counted as a broadcast or a special request.')], notes: [], charts: [],
+             tables: [capped({ title: name, cols: [{ h: '#', w: 5, type: 'int' }, { h: t('Date'), w: 12, type: 'date' }, { h: t('Client'), w: 24 }, { h: t('CRM ID'), w: 12 }, { h: t('Sales agent'), w: 18 }, { h: t('Unit'), w: 18 }, { h: t('Area, m²'), w: 9, type: 'int' }, { h: t('Price, EGP'), w: 14, type: 'money' }, { h: t('Margin'), w: 8 }, { h: t('Sent as'), w: 10 }],
+               rows: list.map(function (e, i) { return [i + 1, B.dateOf(e.d), e.cl.name, e.cl.crm || '', TEAM[e.m] ? TEAM[e.m].name : '', (prod(e.p) + ' ' + (e.u || '')).trim(), e.area || '', e.v || '', e.mg ? '+' + e.mg + '%' : '', e.ch ? CH[e.ch] : '']; }) })] }]);
+      }
+      if (kind === 'added') {
+        name = MY ? t('Companies you added') : t('Added by your team'); list = A.added;
+        return makeReport(name, t('Companies'), t('{n} sent to the admin in these dates.', { n: count(list.length, 'company') }),
+          [[name, list.length], [t('Approved'), list.filter(function (x) { return x.state === 'approved'; }).length], [t('Waiting for the admin'), list.filter(function (x) { return x.state === 'waiting'; }).length]],
+          [{ where: whereOf('added'), kicker: t('List'), title: name, text: [t('Brokerage companies sent to the admin from an offer. The request counted as usual; the admin approves the name.')], notes: [], charts: [],
+             tables: [capped({ title: name, cols: [{ h: '#', w: 5, type: 'int' }, { h: t('Date'), w: 12, type: 'date' }, { h: t('Brokerage company'), w: 26 }, { h: t('Sales agent'), w: 18 }, { h: t('State today'), w: 22 }],
+               rows: list.map(function (x, i) { return [i + 1, B.dateOf(x.d), x.name, TEAM[x.m] ? TEAM[x.m].name : '', addedState(x)]; }) })] }]);
       }
       if (kind === 'effective') {
         name = t('Effective companies'); list = companyMatches('effective');
@@ -3321,6 +3378,7 @@
       else if ((x = hit('data-w'))) { barPick(x); openGlass(x); }
       else if ((x = hit('data-c'))) { closeGlass(); openCompany(+x.dataset.c); }
       else if ((x = hit('data-m'))) openPerson(+x.dataset.m);
+      else if ((x = hit('data-go')) && (x.dataset.go === 'direct' || x.dataset.go === 'added')) openExtra(x.dataset.go);
       else if ((x = hit('data-go'))) { look.filter = x.dataset.go; look.query = ''; closeSheet(); H.go('companies'); }
       else if ((x = hit('data-tab'))) { closeSheet(); H.go(x.dataset.tab); }
       else if ((x = hit('data-s'))) openTile(x.dataset.s);
@@ -3432,6 +3490,7 @@
       else if (hit('data-wk')) openWeek(+hit('data-wk').dataset.wk);
       else if (c) openCompany(+c.dataset.c);
       else if (m) openPerson(+m.dataset.m);
+      else if (g && (g.dataset.go === 'direct' || g.dataset.go === 'added')) openExtra(g.dataset.go);
       else if (g && MY) openMyList(g.dataset.go);
       else if (g) { look.filter = g.dataset.go; look.query = ''; look.tab = 'companies'; menuOpen = false; closeSheet(); draw(); }
       else if (hit('data-tab')) { look.tab = hit('data-tab').dataset.tab; menuOpen = false; draw(); }

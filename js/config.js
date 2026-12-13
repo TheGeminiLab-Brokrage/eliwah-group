@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 27,
+  build: 28,
 
   brand: {
     name: 'Eliwah Group',
@@ -94,7 +94,7 @@ var CONFIG = {
       { id: 'pay15', name: '15% down · 20% off the rest · 4 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 4 سنوات', down: 15,
         bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 5 }, { month: 18, pct: 5 }],
         rest: { years: 4, firstMonth: 36, off: 20 } },
-      { id: 'std', name: 'Standard · 10% down · 7 years', nameAr: 'القياسية · 10% مقدم · 7 سنوات', down: 10, bulks: [],
+      { id: 'std', name: 'Standard · 10% down · 7 years', nameAr: '10% مقدم · 7 سنوات', down: 10, bulks: [],
         rest: { years: 7, firstMonth: 3, off: 0 } }
     ],
     /* New Capital: Key Mall, Circle Mall (and Blue Sky) (PDF p.5, 6, 9) */
@@ -104,7 +104,7 @@ var CONFIG = {
       { id: 'pay15', name: '15% down · 20% off the rest · 5 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 5 سنوات', down: 15,
         bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 5 }, { month: 18, pct: 5 }],
         rest: { years: 5, firstMonth: 36, off: 20 } },
-      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: 'القياسية · 10% مقدم · 8 سنوات', down: 10, bulks: [],
+      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: '10% مقدم · 8 سنوات', down: 10, bulks: [],
         rest: { years: 8, firstMonth: 3, off: 0 } }
     ],
     /* New Capital: 99 Mall · 9MC (PDF p.7-9; voice note 2: "15% today, 5 after 6 months, 10 after a year") */
@@ -114,7 +114,7 @@ var CONFIG = {
       { id: 'pay15', name: '15% down · 20% off the rest · 4 years', nameAr: '15% مقدم · خصم 20% على المتبقي · 4 سنوات', down: 15,
         bulks: [{ month: 6, pct: 5 }, { month: 12, pct: 10 }],
         rest: { years: 4, firstMonth: 36, off: 20 } },
-      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: 'القياسية · 10% مقدم · 8 سنوات', down: 10, bulks: [],
+      { id: 'std', name: 'Standard · 10% down · 8 years', nameAr: '10% مقدم · 8 سنوات', down: 10, bulks: [],
         rest: { years: 8, firstMonth: 3, off: 0 } }
     ]
   },

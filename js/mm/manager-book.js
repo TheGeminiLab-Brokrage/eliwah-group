@@ -474,6 +474,10 @@
       e = { id: r.id, k: r.kind, c: r.company_id ? cAt[r.company_id] : null, m: place(r.person_id), d: Math.max(0, Math.min(SPAN, agoOf(d))), t: r.at_min || 0, p: r.product || null };
       if (r.person2_id) e.m2 = place(r.person2_id);
       if (r.channel) e.ch = r.channel;
+      /* ELIWAH 13 Dec 2026 (db/apply-11.js): an offer to a DIRECT CLIENT is its own kind, never a broadcast; `cl` = the
+         client's name and CRM ID. `mg` = an offer sent raised by a margin, `lv` = the list price it was raised from. */
+      if (r.kind === 'offer' && r.client_name) { e.k = 'direct'; e.cl = { name: r.client_name, crm: r.client_crm || '' }; }
+      if (r.margin) { e.mg = Number(r.margin); if (r.list_value) e.lv = Number(r.list_value); }
       /* build 129: a general broadcast is ONE row however many times it was sent; `n` is how many.
          build 134: so is a special request sent again within ten minutes, and the row says HOW its sends
          went (Muhanad: "showing one pdf one post and the time"):
@@ -523,6 +527,10 @@
       return e;
     }
     var events = got.events.map(row).filter(Boolean);
+    /* ELIWAH 13 Dec 2026: a direct client's offer is its own list (B.directs), never in the entries every older list reads
+       (those assume a company on every entry that is not an offer) */
+    var directs = events.filter(function (e) { return e.k === 'direct'; });
+    events = events.filter(function (e) { return e.k !== 'direct'; });
     var follow = (got.follow || []).map(function (f, i) {
       var d = fromIso(f.on_date);
       return d && cAt[f.company_id] !== undefined ? { id: 'f' + i, k: f.kind, c: cAt[f.company_id], m: -1, d: Math.max(0, agoOf(d)), t: 0 } : null;
@@ -537,7 +545,26 @@
     }
     function removable(e) { return !!(e && e.mine && e.k !== 'offer' && e.made === iso(today) && !(e.k === 'reservation' && e.end)); }
 
+    /* ELIWAH 13 Dec 2026, his word: "the manager should have a way to know the new companies that have been added by the
+       sales in his team, because this is one of the positive activities that shows that the sales is opening new
+       brokerage channels". Every company a sales agent sent to the admin (mm_propose_company keeps who), in the last
+       twelve weeks: his own on his page, his team's on the manager's. state: waiting (the admin has not ruled),
+       approved (on the list), joined (it was a listed company spelled differently: into = that company), off. */
+    var byId = {}; got.companies.forEach(function (c) { byId[c.id] = c; });
+    var opened = got.companies.filter(function (c) {
+      var p = c.proposed_by && people[c.proposed_by];
+      if (!p || !c.created_at) return false;
+      return lead ? (p.id === me.id || !!led[p.team_id]) : p.id === me.id;
+    }).map(function (c) {
+      var when = cairo(c.created_at), d = when ? fromIso(when.day) : null;
+      if (!d) return null;
+      var ago = agoOf(d), into = c.merged_into && byId[c.merged_into];
+      return ago > SPAN ? null : { name: c.name, m: place(c.proposed_by), d: Math.max(0, ago), c: cAt[c.id],
+        state: c.merged_into ? 'joined' : c.pending ? 'waiting' : c.active ? 'approved' : 'off', into: into ? into.name : '' };
+    }).filter(Boolean).sort(function (a, b) { return a.d - b.d || a.name.localeCompare(b.name); });
+
     return {
+      opened: opened, directs: directs,
       demo: false, live: true, span: SPAN, today: today, now: now,
       me: at[me.id], mates: mates, own: own, mine: mineN, leads: lead ? leads : undefined,
       /* build 198: the CCO is handed every team; his page says so instead of "your team only" */
@@ -689,7 +716,7 @@
       /* build 137: the companies too, page by page. The final list is about two thousand names
          (Muhanad, 2026-10-10), and one question would have handed back the first thousand in
          silence: every company from the middle of the alphabet on would have had no page. */
-      pages('/rest/v1/mm_companies?select=id,name,active,pending,merged_into&order=name.asc,id.asc', true),
+      pages('/rest/v1/mm_companies?select=id,name,active,pending,merged_into,proposed_by,created_at&order=name.asc,id.asc', true),
       pages('/rest/v1/mm_events?select=*&on_date=gte.' + since + '&order=on_date.asc,at_min.asc,id.asc'),
       s.role === 'sales' ? get('/rest/v1/rpc/mm_team_followups', { method: 'POST', body: {} }) : Promise.resolve([]),
       /* build 149: who serves a company. Three small questions, each answered with nothing when the store

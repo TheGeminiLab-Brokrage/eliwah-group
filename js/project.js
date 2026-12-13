@@ -879,6 +879,18 @@
     light('*');
     setTimeout(function () { litNow = null; settle(); }, 1500);
   }
+  /* iPhone Safari can leave a picture inside the drawing blank when it was decoded after the drawing was painted: set every
+     copy of the render again, then go on the next frame (cb) */
+  var veilDone = false, decoded = false;
+  function repaintStage(cb) {
+    if (!st || !st.img) { requestAnimationFrame(cb); return; }
+    var imgs = [].filter.call(document.querySelectorAll('svg image'), function (i) { return i.getAttribute('href') === st.img; });
+    imgs.forEach(function (i) { i.removeAttribute('href'); });
+    requestAnimationFrame(function () {
+      imgs.forEach(function (i) { i.setAttribute('href', st.img); });
+      requestAnimationFrame(cb);
+    });
+  }
   if (fromBuild) {
     var veil = el('div', 'vveil');
     veil.style.setProperty('--vb-ground', p.ci.ground);
@@ -895,7 +907,8 @@
        held 99 Mall's logo 4.3 s (Circle 1.4 s): it waited for three smooth frames that 99 Mall's drawing never gave, then
        its 2.5 s cap. It now lifts as soon as the render is decoded (never on an empty frame, the 10 Dec rule), cap 1.6 s. */
     N.steady({ images: [st.img], cap: 1600, ready: true }, function () {
-      requestAnimationFrame(function () {
+      repaintStage(function () {
+        veilDone = decoded;   /* painted again with the render here: the probe below need not do it twice */
         if (held) held.classList.add('is-out');
         veil.classList.add('is-out');
         setTimeout(function () { veil.remove(); if (held) held.remove(); N.frameBg(''); }, 650);   /* the veil lifts in .55 s (12 Dec) */
@@ -949,18 +962,15 @@
 
   /* 10 Dec 2026: iPhone Safari can leave a picture inside the drawing blank when it finishes loading after the drawing
      was painted. Once the picture is here, every picture of the drawing is set again, so it is painted. */
+  /* 13 Dec 2026, his report ("when I select a project from the project card the project image does not load"): the card
+     asks for the render during the hand-over (js/projects.js), so it was always "already kept" here and this repaint was
+     skipped: the blank picture came back. Now it runs every time; behind the veil when the page opens from a card (the
+     veil lifts after it, js above), and once more when the picture is decoded, wherever the page was opened from. */
   (function () {
     var probe = new Image();
-    probe.onload = function () {
-      [].forEach.call(document.querySelectorAll('svg image'), function (i) {
-        var h = i.getAttribute('href');
-        if (h !== st.img) return;
-        i.removeAttribute('href');
-        requestAnimationFrame(function () { i.setAttribute('href', h); });
-      });
-    };
     probe.src = st.img;
-    if (probe.complete) probe.onload = null;   /* already kept by the phone: painted with the page, nothing to do (no flicker) */
+    var go = function () { decoded = true; if (!veilDone) repaintStage(function () {}); };
+    if (probe.decode) probe.decode().then(go, go); else { probe.onload = go; if (probe.complete) go(); }
   }());
 
   var row = document.querySelector('.l-cards');

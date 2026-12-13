@@ -590,3 +590,36 @@ body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-heig
 .q-sched tbody tr.is-rent td:first-child { box-shadow: inset 3px 0 0 var(--mm-accent); }
 [dir="rtl"] .q-sched tbody tr.is-rent td:first-child { box-shadow: inset -3px 0 0 var(--mm-accent); }
 .q-sched tbody tr.is-rent td.num:nth-child(4) { color: var(--mm-accent); }
+
+/* ELIWAH 13 Dec 2026: the offer for a BROKERAGE or a DIRECT CLIENT (a tap or a sideways swipe), and THE MARGIN (Najm's) */
+.q-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 14px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+.q-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: var(--mm-accent); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.q-seg.two .q-seg-thumb { transform: translateX(100%); }
+[dir="rtl"] .q-seg-thumb { left: auto; right: 4px; }
+[dir="rtl"] .q-seg.two .q-seg-thumb { transform: translateX(-100%); }
+.q-seg-tab { position: relative; z-index: 1; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; transition: color .2s; }
+.q-seg-tab[aria-selected="true"] { color: #061D5A; }
+.q-seg-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 10px; }
+.q-who-dc { display: grid; gap: 7px; }
+.q-who-dc[hidden] { display: none; }
+.q-who-dc .q-k { margin-top: 4px; }
+.q-who-new { color: var(--mm-accent); font-weight: 700; }
+.q-mg { margin: 4px 0 16px; border-radius: 14px; background: var(--q-glass, rgba(255, 255, 255, .05)); border: 1px solid rgba(255, 255, 255, .1); }
+.q-mg.on { border-color: rgba(168, 217, 87, .55); }
+.q-mg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: none; font: inherit; color: #fff; text-align: start; cursor: pointer; }
+.q-mg-tx b { display: block; font-size: 15px; font-weight: 700; }
+.q-mg-tx span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--q-dim, #8B94AE); }
+.q-mg-sw { flex: none; position: relative; width: 50px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, .18); transition: background .2s; }
+.q-mg-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.q-mg.on .q-mg-sw { background: var(--mm-accent); }
+.q-mg.on .q-mg-sw::after { transform: translateX(20px); }
+.q-mg-row:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 14px; }
+.q-mg-body { padding: 0 16px 14px; }
+.q-mg-body[hidden] { display: none; }
+.q-mg-big { margin: 0 0 8px; font-size: 20px; font-weight: 700; color: var(--mm-accent); font-variant-numeric: tabular-nums lining-nums; direction: ltr; text-align: start; }
+.q-mg-rg { width: 100%; height: 30px; margin: 0; accent-color: var(--mm-accent); }
+.q-mg-ticks { display: flex; justify-content: space-between; margin: 2px 0 8px; font-size: 11px; color: var(--q-dim, #8B94AE); direction: ltr; }
+.q-mg-ticks .on { color: #fff; font-weight: 700; }
+.q-mg-sum { margin: 0; font-size: 12.5px; color: var(--q-dim, #8B94AE); }
+/* the margin on a row of My activity / Team Pulse: "+7%", the list price on a tap */
+.mgx { margin-inline-start: 4px; padding: 1px 7px; border-radius: 8px; border: 1px solid rgba(168, 217, 87, .5); background: none; color: #A8D957; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
