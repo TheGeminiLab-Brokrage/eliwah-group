@@ -2126,6 +2126,8 @@
     'Nothing recorded with this company yet.': 'لم يُسجَّل شيء مع هذه الشركة بعد.',
     'Every team · {dates}': 'كل الفرق · {dates}',
     'Every team': 'كل الفرق',
+    'It becomes their special request, marked as sent by you. The admin sees this in the History.': 'يصبح طلباً خاصاً باسم مندوب المبيعات، مع إشارة إلى أنك أنت مَن أرسله. المسؤول يرى ذلك في السجل.',
+    'A company active with two teams counts once': 'الشركة النشطة مع فريقين تُحسب مرة واحدة',
     'Sales by director': 'المبيعات حسب مدير القطاع',
     'Contracts signed in the dates. A split contract counts half for each side.': 'العقود الموقعة في هذه التواريخ. العقد المشترك يُحسب نصفه لكل طرف.',
     'Special requests are offers sent to a company; broadcasts go to no company in particular.': 'الطلبات الخاصة عروض أُرسلت إلى شركة بعينها؛ أما الرسائل الجماعية فلا تُوجَّه إلى شركة محددة.',

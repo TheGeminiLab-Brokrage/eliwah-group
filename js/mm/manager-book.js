@@ -377,14 +377,20 @@
        one): the same sales agents, the same rows, the same rules, so her figures are the manager's own. She records
        nothing here: her corrections are js/admin-entry.js. */
     var adm = me.role === 'admin' && got.scope ? got.scope : null;
-    (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : me.role === 'cco' || x.manager_id === me.id || x.director_id === me.id)) { led[x.id] = x; leads++; } });
-    if (adm) (function () {
+    /* ELIWAH 13 Dec 2026 (his word: the CCO sees every team "and of course can filter"): a director or the CCO who chose
+       one team reads that team as its manager does, with the admin's own rule for whose rows those are (sc). His own
+       offers, still to hand over, stay with him whatever is chosen. */
+    var sc = adm || (above && got.scope && got.scope.teams ? got.scope : null);
+    var mineTeam = function (x) { return me.role === 'cco' || x.manager_id === me.id || x.director_id === me.id; };
+    (got.teams || []).forEach(function (x) { if (lead && (adm ? (!adm.teams || adm.teams.indexOf(x.id) !== -1) : mineTeam(x) && (!sc || sc.teams.indexOf(x.id) !== -1))) { led[x.id] = x; leads++; } });
+    var allLed = (got.teams || []).filter(function (x) { return above && mineTeam(x); });
+    if (sc) (function () {
       var mgrs = {}; Object.keys(led).forEach(function (k) { if (led[k].manager_id) mgrs[led[k].manager_id] = 1; });
       /* the rows of mm_can_see, for those teams: a row follows its person; a manager's own rows are his teams' */
-      var his = function (id) { var p = id && people[id]; return !!p && (!!led[p.team_id] || !!mgrs[id]); };
+      var his = function (id) { var p = id && people[id]; return !!p && (!!led[p.team_id] || !!mgrs[id] || (!adm && id === me.id)); };
       var last = {}, rows = [];
       got.events.forEach(function (r) {
-        if (adm.teams && !his(r.person_id) && !his(r.person2_id)) return;
+        if (sc.teams && !his(r.person_id) && !his(r.person2_id)) return;
         var d = fromIso(r.on_date), ago = d ? agoOf(d) : 0;
         if (ago <= SPAN) { rows.push(r); return; }
         if (r.kind === 'offer' && r.company_id && (last[r.company_id] === undefined || ago < last[r.company_id])) last[r.company_id] = ago;
@@ -568,10 +574,16 @@
       demo: false, live: true, span: SPAN, today: today, now: now,
       me: at[me.id], mates: mates, own: own, mine: mineN, leads: lead ? leads : undefined,
       /* build 198: the CCO is handed every team; his page says so instead of "your team only" */
-      everyTeam: me.role === 'cco',
+      everyTeam: me.role === 'cco' && !sc,
+      /* ELIWAH 13 Dec 2026: the teams a director or the CCO can choose between, and the one chosen (null: all of them) */
+      teams: above ? allLed.map(function (x) { var m = x.manager_id && people[x.manager_id]; return { id: x.id, name: x.name, manager: m ? m.name : '' }; })
+        .sort(function (a, b) { return (!a.manager - !b.manager) || (/test/i.test(a.name) - /test/i.test(b.name)) || a.name.localeCompare(b.name); }) : undefined,
+      chosen: above && sc ? sc.teams[0] : null,
+      /* a sales agent (an offer is handed to a sales agent only; the store: mm_hand_over) */
+      agentAt: function (i) { var p = team[i] && people[team[i].id]; return !!p && p.role === 'sales'; },
       /* build 220: for the admin: the store's own number of a company, and the last request older than the twelve weeks */
       keyOf: function (i) { return ids[i]; }, atOf: function (id) { return cAt[id]; }, personKey: function (i) { return team[i] ? team[i].id : null; },
-      manyTeams: !!adm && !(adm.teams && adm.teams.length === 1),
+      manyTeams: !!adm ? !(adm.teams && adm.teams.length === 1) : above && !sc && leads > 1,
       teamOf: function (i) { var p = team[i] && people[team[i].id], k; if (!p) return null; if (p.team_id) return p.team_id; k = (got.teams || []).filter(function (x) { return x.manager_id === p.id; })[0]; return k ? k.id : null; },
       before: function (i) { var b = got.before && got.before[ids[i]]; return b === undefined ? null : b; },
       manager: manager, team: team, companies: companies, products: PRODUCTS, projects: projectList(), projectName: projectName, why: WHY,
@@ -666,7 +678,8 @@
       /* HANDING AN OFFER HE SENT TO ONE OF HIS SALES AGENTS (build 140; the store's mm_hand_over). `to` is
          the agent's place in `team`. A hand-over already made is changed with a reason. The store decides
          and writes the line of the history; it refuses with a code the page has the words for. */
-      handOver: !lead || me.role !== 'sales_manager' ? undefined : function (id, to, reason) {
+      /* ELIWAH 13 Dec 2026: a director and the CCO hand their own offers over too (db/apply-13-cco.js) */
+      handOver: !lead || adm || !/^(sales_manager|director|cco)$/.test(me.role) ? undefined : function (id, to, reason) {
         var e = events.filter(function (x) { return x.id === id; })[0];
         if (!e || !team[to]) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
         return rpc('mm_hand_over', { p_offer: id, p_to: team[to].id, p_reason: reason || null }).then(function (saved) {
@@ -725,7 +738,14 @@
       soft('/rest/v1/mm_company_agents?select=company_id,person_id'),
       soft('/rest/v1/mm_company_asks?select=company_id,person_id,status')
     ]).then(function (a) {
-      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8] }, s); };
+      /* ELIWAH 13 Dec 2026: the team a director or the CCO chose on Team Pulse (manager.html?team=<id>); a team that is
+         not on the store is no choice, and every team shows */
+      var pick = null;
+      if (s.role === 'director' || s.role === 'cco') {
+        try { pick = new URLSearchParams(location.search).get('team'); } catch (e) { pick = null; }
+        if (pick && !a[2].some(function (x) { return x.id === pick; })) pick = null;
+      }
+      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: pick ? { teams: [pick] } : null }, s); };
       /* build 132: making the book out of the answers is real work, and on My activity they can arrive
          while the pulse is drawing its lines. Then it waits for the lines to rest (MM.entry.calm, js/manager.js). */
       var e = MM.entry;

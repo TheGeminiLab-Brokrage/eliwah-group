@@ -71,10 +71,18 @@
       var cC = col('unit code'), cS = col('status'), cA = col('indoor area'), cO = col('outdoor area'), cP = col('total unit price');
       rows.slice(h + 1).forEach(function (r) {
         var c = String(r[cC] || '').trim().toUpperCase();
-        if (c) map[c] = { status: String(r[cS] || '').trim(), area: +String(r[cA] || '').replace(/,/g, '') || null, out: cO >= 0 ? (+r[cO] || 0) : null, price: cP >= 0 ? money(r[cP]) : null };
+        if (c) map[c] = { status: String(r[cS] || '').trim(), area: area(r[cA]), out: cO >= 0 ? (+r[cO] || 0) : null, price: cP >= 0 ? money(r[cP]) : null };
       });
     });
     return map;
+  }
+  /* 13 Dec 2026, East Hub GR-34 (a duplex): its area is written "Ground 34 + First 34": the floors' areas added (68).
+     A plain number as before; anything else null (the area saved with the build stays). Same rule: scripts/plans-book.js */
+  function area(v) {
+    var s = String(v == null ? '' : v).replace(/,/g, '').trim();
+    if (/^\d+(\.\d+)?$/.test(s)) return +s || null;
+    var n = /\+/.test(s) ? s.match(/\d+(\.\d+)?/g) : null;
+    return n && n.length > 1 ? n.reduce(function (t, x) { return t + +x; }, 0) : null;
   }
   /* a price on the list: "6,650,000" or 6650000.0 -> 6650000; anything else (blank, words) -> null, and no price is shown */
   function money(v) { var s = String(v == null ? '' : v).replace(/[,\s٬]/g, ''); return /^\d+(\.\d+)?(e\+?\d+)?$/i.test(s) && +s > 0 ? Math.round(+s) : null; }   /* "2.405E7" (99 Mall GR-22) = 24,050,000 */

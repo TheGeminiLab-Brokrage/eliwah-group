@@ -482,6 +482,12 @@
     var PERIODS = [['today', t('Today'), 0, 0], ['yest', t('Yesterday'), 1, 1], ['week', t('This week'), WEEK0, 0], ['month', t('Last 30 days'), 29, 0], ['all', t('Last 12 weeks'), SPAN, 0], ['c', t('Custom dates')]];
     /* the manager opens on today (is my team working); a salesperson on the last 30 days (his sales and his companies) */
     var period = MY ? { key: 'month', from: 29, to: 0 } : ADM ? H.keep.period || (H.keep.period = { key: 'month', from: 29, to: 0 }) : { key: 'today', from: 0, to: 0 }, menuOpen = false;
+    /* ELIWAH 13 Dec 2026: after a change of team (setScope) the dates he had chosen come back, once */
+    if (!MY && !ADM && B.teams) try {
+      var kept = JSON.parse(sessionStorage.getItem('eli.pulse.keep') || 'null');
+      sessionStorage.removeItem('eli.pulse.keep');
+      if (kept && kept.period && typeof kept.period.from === 'number' && typeof kept.period.to === 'number' && kept.period.key) period = kept.period;
+    } catch (e) { /* the day's dates, as always */ }
     function inP(e) { return e.d <= period.from && e.d >= period.to; }
     function fmt(ago) { var d = B.dateOf(ago); return d.getDate() + ' ' + MON[d.getMonth()]; }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
@@ -895,12 +901,36 @@
 
     /* ---- the cards ------------------------------------------------------- */
     function head(heading) {
-      if (ADM) return '';      /* the admin page has its own head; the dates are dates() */
+      if (ADM) return '';
+      if (scopeBtn() && heading === t('Your team')) heading = t('Teams');   /* ELIWAH 13 Dec 2026: the CCO */      /* the admin page has its own head; the dates are dates() */
       return '<div class="hd' + (MY ? ' my' : '') + '"><p class="eyebrow">' + nm(WHO.name) + ' · ' + title(WHO.title) + '</p>' + (MY ? '' : swap()) + '<h1>' + heading + '</h1><button class="when" id="when" type="button" aria-expanded="' + menuOpen + '">' + svg('cal') + periodName() + '</button></div>' +
         (menuOpen ? '<div class="menu"><div class="chips">' + PERIODS.map(function (p) { return '<button class="chip" type="button" data-r="' + p[0] + '" aria-pressed="' + (period.key === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
           /* build 190: "Custom dates" opens the glass calendar (openCal); the From / To boxes are gone */
           '</div>' : '') +
-        '<p class="showing">' + (MY ? t(sayDemo(B) ? 'Showing {dates} · your own activity · demo figures' : 'Showing {dates} · your own activity', { dates: '<b>' + rangeText() + '</b>' }) : t(B.demo ? 'Showing {dates} · your team only · demo figures' : B.everyTeam ? 'Showing {dates} · every team' : 'Showing {dates} · your team only', { dates: '<b>' + rangeText() + '</b>' })) + '</p>';
+        '<p class="showing">' + (MY ? t(sayDemo(B) ? 'Showing {dates} · your own activity · demo figures' : 'Showing {dates} · your own activity', { dates: '<b>' + rangeText() + '</b>' }) : t(B.demo ? 'Showing {dates} · your team only · demo figures' : scopeBtn() ? 'Showing {dates}' : B.everyTeam ? 'Showing {dates} · every team' : 'Showing {dates} · your team only', { dates: '<b>' + rangeText() + '</b>' })) + '</p>' + scopeBtn();
+    }
+    /* ELIWAH 13 Dec 2026 (his word: the CCO sees "all the sales and all the managers' activity ... and of course can
+       filter"): above the teams, one button says whose activity the page shows and opens the choice, as the admin's
+       Analysis does (js/mm/admin-analysis.js "Whose activity?"). Every figure, list and file follows the choice. */
+    function chosenTeam() { return B.chosen && B.teams ? B.teams.filter(function (x) { return x.id === B.chosen; })[0] || null : null; }
+    function scopeBtn() {
+      if (MY || ADM || !B.teams || B.teams.length < 2) return '';
+      return '<button class="adm-scope pulse-scope" type="button" data-scope="1"><span>' + (chosenTeam() ? nm(chosenTeam().name) : t('Every team')) + '</span><i aria-hidden="true"></i></button>';
+    }
+    function openScope() {
+      var row = function (id, name, sub) {
+        var on = (B.chosen || '') === id;
+        return '<button class="row" type="button" data-scope-set="' + esc(id) + '" aria-pressed="' + on + '"><span class="nm">' + nm(name) + (on ? ' <b class="adm-tag">' + t('Shown now') + '</b>' : '') + '</span><span class="sub">' + sub + '</span></button>';
+      };
+      showSheet('<div><h3>' + t('Whose activity?') + '</h3><p class="role">' + t('What is chosen here is what every figure, list and file shows.') + '</p></div><div class="rows">' +
+        row('', t('Every team'), t('A company active with two teams counts once')) +
+        B.teams.map(function (x) { return row(x.id, x.name, x.manager ? t('Manager: {name}', { name: nm(x.manager) }) : t('No manager yet')); }).join('') + '</div>');
+    }
+    function setScope(id) {
+      /* the page is read again for that team; the dates and the tab he was on come with him */
+      try { sessionStorage.setItem('eli.pulse.keep', JSON.stringify({ period: period, tab: look.tab })); } catch (e) { /* not kept */ }
+      closeSheet();
+      location.href = 'manager.html' + (id ? '?team=' + encodeURIComponent(id) : '') + '#' + look.tab;
     }
     /* the way across to the sales app, on every tab: he is a seller too */
     function swap() { return '<a class="swap" href="projects.html">' + svg('send') + t('Quick Offer') + '</a>'; }
@@ -955,7 +985,7 @@
       /* build 146: one is "1 special request" (audit item 7) */
       var one = A.normal === 1;
       var line = A.normal === null ? '' : '<p class="eff">' + (period.to === 0 ? t(one ? 'A normal day by {time}: {n} special request' : 'A normal day by {time}: {n} special requests', { time: hhmm(NOW), n: n }) : t(one ? 'A normal full day: {n} special request' : 'A normal full day: {n} special requests', { n: n })) + ' · <b>' + vs(A.tot.special, A.normal, 'normal') + '</b></p>';
-      return '<section class="card"><h2>' + t('Your team') + ' <em>' + periodName() + ' · ' + count(OWN, 'salesperson') + '</em></h2>' + gauge(segs, A.tot.special, t('special requests')) + line + '</section>';
+      return '<section class="card"><h2>' + (scopeBtn() ? t('Teams') : t('Your team')) + ' <em>' + periodName() + ' · ' + count(OWN, 'salesperson') + '</em></h2>' + gauge(segs, A.tot.special, t('special requests')) + line + '</section>';
     }
     /* A WEEK OR MORE: the gauge is the COMPANIES, with how each count moved since the day before these dates. */
     function cardHeroBook() {
@@ -1681,14 +1711,14 @@
       hand = { id: id, to: -1 };
       var rows = [[t('Unit'), e.u ? nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '') : prod(e.p)], [t('Sent as'), CH[e.ch] || '']];
       if (!e.wait) rows.push([t('Handed to'), nm(TEAM[e.m].name)]);
-      for (i = 0; i < OWN; i++) if (e.wait || i !== e.m) list += '<button type="button" data-hp="' + i + '" aria-pressed="false">' + esc(TEAM[i].name) + '</button>';
+      for (i = 0; i < OWN; i++) if ((e.wait || i !== e.m) && (!B.agentAt || B.agentAt(i))) list += '<button type="button" data-hp="' + i + '" aria-pressed="false">' + esc(TEAM[i].name) + '</button>';
       showSheet('<div><h3>' + (e.wait ? t('Whose offer was it?') : t('Change who it was for')) + '</h3><p class="role">' + nm(book[e.c].name) + ' · <bdi>' + fmt(e.d) + (e.d === 0 ? ' ' + hhmm(e.t) : '') + '</bdi></p></div>' +
         '<div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' +
         '<div class="form">' + (list ? '<div class="choose" role="group" aria-label="' + esc(t('Your sales agents')) + '">' + list + '</div>' : '<p class="note">' + t('You have no sales agent to hand it to.') + '</p>') +
         (e.wait ? '' : '<label class="fld">' + t('Why is it being changed') + '<input id="hoWhy" type="text" maxlength="200" autocomplete="off"></label>') +
         '<p class="note bad" id="rErr" hidden></p>' +
         '<button class="btn" type="button" id="hoGo" disabled>' + t('Hand over') + '</button>' +
-        '<p class="note">' + t('It becomes his special request, marked as sent by you. The admin, your director and the CCO see this in the History.') + '</p></div>');
+        '<p class="note">' + (B.teams ? t('It becomes their special request, marked as sent by you. The admin sees this in the History.') : t('It becomes his special request, marked as sent by you. The admin, your director and the CCO see this in the History.')) + '</p></div>');
     }
     function pickHand(i) {
       if (!$('hoGo') || !TEAM[i]) return;
@@ -3459,6 +3489,8 @@
       if (hit('data-cmp')) { openCmp(hit('data-cmp').dataset.cmp === '' ? null : +hit('data-cmp').dataset.cmp); return; }
       if (hit('data-rp')) { openRp(hit('data-rp').dataset.rp); return; }
       var d = hit('data-dl'), c = hit('data-c'), m = hit('data-m'), f = hit('data-f'), r = hit('data-r'), g = hit('data-go'), k = hit('data-k'), l = hit('data-lang');
+      if (hit('data-scope-set')) { setScope(hit('data-scope-set').dataset.scopeSet); return; }
+      if (hit('data-scope')) { openScope(); return; }
       if (hit('data-g186')) openGroup186(hit('data-g186').dataset.g186);
       else if (e.target.closest('#when, .dates186')) { menuOpen = !menuOpen; draw(true); }
       else if (e.target.closest('#rSave')) { if (MY) saveMyRecord(); else saveRecord(); }

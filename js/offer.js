@@ -54,6 +54,10 @@
     var out = /^lower ground/i.test(n) ? 'الدور الأرضي السفلي' : /^ground/i.test(n) ? 'الدور الأرضي' : k ? 'الدور ' + ORD_AR[k[1]] : n;
     return pre ? out + ' · ' + pre : out;
   }
+  /* 13 Dec 2026: a unit over two floors (East Hub GR-34, a duplex) carries its own floor words from the list
+     (scripts/plans-book.js floorName / floorNameAr); every other unit is on its plan's floor */
+  function floorOf(ctx) { return (ctx.u && ctx.u.floorName) || ctx.pl.name; }
+  function floorArOf(ctx) { return ctx.u && ctx.u.floorNameAr ? ctx.u.floorNameAr : floorAr(ctx.pl.name); }
   function handheld() { return !!(root.matchMedia && matchMedia('(pointer: coarse)').matches) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
   function canShare(d) { try { return !!(navigator.canShare && navigator.canShare(d)); } catch (e) { return false; } }
   function saveFile(file) {
@@ -81,7 +85,7 @@
       where: ar ? (A.where || p.where) : p.where,
       kind: ar ? (A.kind || p.kind) : p.kind,
       facts: ar && A.facts ? A.facts.map(function (f) { return { k: f[0], v: f[1] }; }) : (p.facts || []),
-      floor: ar ? floorAr(ctx.pl.name) : ctx.pl.name,
+      floor: ar ? floorArOf(ctx) : floorOf(ctx),
       sqm: function (v) { return m2(v) + (ar ? ' متر مربع' : ' m²'); },   /* 10 Dec: a ² beside Arabic jumps sides on a phone; written out, as the PDF and the picture do */
       egp: function (v) { return ar ? money(v) + ' جنيه' : 'EGP ' + money(v); },
       mon: function (d) { return (ar ? MON_AR : MON)[d.getMonth()] + ' ' + d.getFullYear(); },
@@ -125,7 +129,7 @@
     ctx.price = ctx.listPrice; ctx.margin = 0;
     function paintCard() {
       card.textContent = '';
-      [[many ? 'Units' : 'Unit', ctx.unitName], ['Floor', ctx.pl.name], ['Type', many ? u.multi.length + ' ' + ctx.use[1] + ', offered as one' : ctx.use[0]]].concat(area)
+      [[many ? 'Units' : 'Unit', ctx.unitName], ['Floor', floorOf(ctx)], ['Type', many ? u.multi.length + ' ' + ctx.use[1] + ', offered as one' : ctx.use[0]]].concat(area)
         .concat(ctx.price ? [[many ? 'Total price' : 'Price', 'EGP ' + money(ctx.price)]] : [])
         .concat(ctx.price && !u.outM2 ? [['Price per m²', money(ctx.price / u.m2) + ' EGP/m²']] : [])
         .forEach(function (x) {
@@ -389,6 +393,7 @@
   function sent(c, who, channel) {
     var A = root.MM && MM.auth;
     if (marketing()) return function () {};   /* marketing material is not sales activity: nothing is logged */
+    if (who && who.audience === 'test') return function () {};   /* ELIWAH 13 Dec 2026: the CCO's test offer is counted nowhere */
     if (!A || !A.offerLeaving || !(A.real && A.real()) || !root.ELI.storeCode) return function () {};
     var ctx = c.ctx, u = ctx.u, p = ctx.p, list = u.multi ? u.units : [u], P = (root.PRICES || {})[p.id] || {};
     var product = (root.ELI.PRODUCT || {})[ctx.l.id] || ctx.l.name;
@@ -483,9 +488,20 @@
       b.addEventListener('click', function () { choose(a); });
       opts.appendChild(b);
     }
+    /* Main Marks build 140, for EVERYONE WHO LEADS (ELIWAH 13 Dec 2026, his word: the CCO sends offers "like the manager"):
+       an offer from a sales manager, a director or the CCO always names the company that asked, and is handed to the
+       sales agent on Team Pulse afterwards. No general broadcast: the store refuses one from them (db/apply-13-cco.js). */
+    var forAgent = !!(SESS && /^(sales_manager|director|cco)$/.test(SESS.role || '') && root.MM && MM.auth.real && MM.auth.real());
     opt('broker', 'Special request', 'A broker asked for it. Counted for their company.');
-    opt('broadcast', 'General broadcast', 'Groups, channels, status. No single company.');
+    if (!forAgent) opt('broadcast', 'General broadcast', 'Groups, channels, status. No single company.');
+    /* THE TEST OFFER (his word, 13 Dec 2026: "allow the cco to have a general broadcast and this should not be counted as they
+       might want to test ... make it called test offer"): the CCO (and the CEO, who has the CCO's view) may send an offer
+       to groups or to try the app. It names no company and is saved nowhere: no figure, list or report counts it. */
+    var TOP = forAgent && SESS.role === 'cco';
+    if (TOP) opt('test', 'Test offer', 'For groups, or to try the app. Not counted anywhere.');
     card.appendChild(opts);
+    var hoNote = null;
+    if (forAgent) { hoNote = el('p', 'q-who-note', 'After sending, hand it to the sales agent on Team Pulse.'); card.appendChild(hoNote); }
     /* marketing: no special request, no broadcast count; straight to PDF or post, language */
     var MKT = marketing();
     if (MKT) { opts.hidden = true; h.textContent = 'Offer PDF or WhatsApp post'; card.firstChild.textContent = 'Marketing'; }
@@ -615,6 +631,7 @@
       audience = a;
       [].forEach.call(opts.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.a === a)); });
       co.hidden = a !== 'broker';
+      if (hoNote) hoNote.hidden = a !== 'broker';
       if (a === 'broker' && !inp.value) inp.value = (last && last.audience === 'broker' && last.company) || '';
       if (!fmtPicked) setFormat(a === 'broker' ? 'pdf' : 'post', false);
       check();
@@ -646,7 +663,7 @@
     setLang(last && last.lang === 'ar' ? 'ar' : 'en');
     if (last && last.format) setFormat(last.format, true);
     if (SIDES) toSide(0);
-    if (MKT) choose('marketing'); else if (last && last.audience === 'direct' && SIDES) toSide(1); else if (last && last.audience !== 'marketing' && last.audience !== 'direct') choose(last.audience); else check();
+    if (MKT) choose('marketing'); else if (TOP && last && last.audience === 'test') choose('test'); else if (forAgent) choose('broker'); else if (last && last.audience === 'direct' && SIDES) toSide(1); else if (last && last.audience !== 'marketing' && last.audience !== 'direct') choose(last.audience); else check();
     document.body.appendChild(box);
     void box.offsetWidth;
     box.classList.add('in');
@@ -816,7 +833,7 @@
     var dim = el('div', 'q-who-dim');
     var card = el('div', 'q-who-card q-post-card');
     var head = el('div', 'q-post-head'), hl = el('div');
-    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : who.audience === 'direct' && who.client ? 'Direct client · ' + who.client.name : who.audience === 'marketing' ? 'Marketing' : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
+    hl.appendChild(el('p', 'q-k', 'WhatsApp post · ' + (who.audience === 'broker' && who.company ? who.company : who.audience === 'direct' && who.client ? 'Direct client · ' + who.client.name : who.audience === 'marketing' ? 'Marketing' : who.audience === 'test' ? 'Test offer · not counted' : 'General broadcast') + (lang === 'ar' ? ' · Arabic' : '')));
     var h = el('h3', null, ctx.use[0] + ' ' + ctx.unitName); h.id = 'qPostH';
     hl.appendChild(h); head.appendChild(hl);
     var xb = el('button', 'q-post-x', '×'); xb.type = 'button'; xb.setAttribute('aria-label', 'Close');
