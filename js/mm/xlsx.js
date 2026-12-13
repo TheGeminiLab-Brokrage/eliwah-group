@@ -282,7 +282,15 @@
       sheets.push({
         name: sheetName(tb.sheet || tb.title, used),
         xml: sheetXml(rs, {
-          widths: tb.cols.map(function (c) { return c.xw || Math.max(10, Math.min(46, (c.w || 12))); }),
+          /* ELIWAH (13 Dec 2026, his word "fix the column width"): Montserrat is wider than Calibri, and a heading
+             carries the filter button, so a column is never narrower than its heading (plus the button's room) or its
+             longest text; a very long text still stops at 60 */
+          widths: tb.cols.map(function (c, j) {
+            var w = c.xw || Math.max(10, Math.min(46, (c.w || 12))) * 1.15;
+            var head = String(c.h == null ? '' : c.h).length * 1.25 + 5, body = 0;
+            tb.rows.forEach(function (r) { var v = r[j]; if (typeof v === 'string') body = Math.max(body, v.length * 1.15 + 3); });
+            return Math.round(Math.min(60, Math.max(w, head, body)) * 10) / 10;
+          }),
           freeze: 1, rtl: report.rtl,
           filter: tb.rows.length ? 'A1:' + lastCol + (tb.rows.length + 1) : null
         }),
