@@ -788,7 +788,7 @@
     function keep() {
       clearTimeout(keepT);
       keepT = setTimeout(function () {
-        if (!s.parentNode || !cur.f) return;
+        if (!s.parentNode || !cur.f || window.ELI_LEFT) return;
         try { localStorage.setItem(KEEP, JSON.stringify({ url: 'project.html?p=' + encodeURIComponent(p.id) + '&line=' + encodeURIComponent(l.id), at: Date.now(), state: s._state() })); } catch (e) { /* private mode: nothing kept */ }
       }, 250);
     }
@@ -906,6 +906,16 @@
     setTimeout(wake, 250);
   }
 
+  /* 13 Dec 2026, his report ("when I click back to all projects, it pushes me back every time to picking a unit"): the
+     projects page reopens a kept floor when the app looks freshly started, and it judged that by an empty referrer, which a
+     framed page (the claude.ai presentation) always has. So a floor the agent LEAVES BY A TAP is forgotten: any link out of
+     the floor page, and the project page itself (reached only by "back"), clear the kept place. A restart is untouched. */
+  function forgetPlace() { window.ELI_LEFT = true; try { localStorage.removeItem('eli.place'); } catch (e) { /* nothing kept */ } }
+  if (!line) forgetPlace();
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (a && !/^#/.test(a.getAttribute('href')) && !/project\.html\?p=[^&]+&line=/.test(a.getAttribute('href'))) forgetPlace();
+  }, true);
   /* the place kept by the floor page (linePage s._keep): saved on every scroll and when the agent leaves the app */
   window.addEventListener('scroll', function () { var q = document.querySelector('.q'); if (q && q._keep) q._keep(); }, { passive: true });
   document.addEventListener('visibilitychange', function () { var q = document.querySelector('.q'); if (document.hidden && q && q._keep) q._keep(); });
