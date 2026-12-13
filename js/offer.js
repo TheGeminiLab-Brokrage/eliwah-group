@@ -235,8 +235,25 @@
     ['Year', 'Instalment', 'Date', 'Amount (EGP)', '%', 'Yearly %'].forEach(function (h) { hr.appendChild(el('th', null, h)); });
     var thead = el('thead'); thead.appendChild(hr); tb.appendChild(thead);
     var body = el('tbody'), seen = {}, n = 0;
-    s.rows.forEach(function (r) {
+    /* 13 Dec 2026, his word: on a rent plan the dates the client COLLECTS rent stand out in the table, so he sees the
+       income. One row on each rent date, after that day's payment; never added to the payments, the % or the year */
+    var list = s.rows.slice();
+    if (s.rent) s.rent.dates.forEach(function (d, k) { list.push({ month: 12 * (k + 1), date: d, kind: 'rent', amount: s.rent.each }); });
+    list.sort(function (a, b) { return a.month - b.month || (a.kind === 'rent') - (b.kind === 'rent'); });
+    list.forEach(function (r) {
       var tr = el('tr'), y = Math.max(1, Math.ceil(r.month / 12)), first = false;
+      if (r.kind === 'rent') {
+        tr.className = 'is-rent';
+        tr.appendChild(el('td', null, ''));
+        tr.appendChild(el('td', null, 'Rent income to you'));
+        tr.appendChild(el('td', null, r.date.getDate() + ' ' + MON[r.date.getMonth()] + ' ' + r.date.getFullYear()));
+        tr.appendChild(el('td', 'num', '+ ' + money(r.amount)));
+        tr.appendChild(el('td', 'num', s.rent.pct + '%'));
+        tr.appendChild(el('td', 'num', 'of price'));
+        tr.dataset.m = r.month;
+        body.appendChild(tr);
+        return;
+      }
       if (r.kind === 'down') {
         tr.className = 'is-dp';
         tr.appendChild(el('td', null, 'DP'));
@@ -862,14 +879,14 @@
   }
 
   var C = { primary: NAVY, ground: NAVY, text: '#1B2232', grey: '#5B6475', rule: '#DCE1EA',
-    primaryTint: '#EEF1F7', accentTint: '#F1F8E6', years: ['#F1F8E6', '#EEF1F7'], yearRule: NAVY, tableRule: '#DCE1EA', tableBorder: '#9AA6BD', totalFill: '#EEF1F7' };
+    primaryTint: '#EEF1F7', accentTint: '#F1F8E6', years: ['#F1F8E6', '#EEF1F7'], yearRule: NAVY, tableRule: '#DCE1EA', tableBorder: '#9AA6BD', totalFill: '#EEF1F7', rentFill: '#DDEFC2' };
 
   function makePdf(c, lang) {
     lang = lang === 'ar' ? 'ar' : 'en';
     var ctx = c.ctx, p = ctx.p, l = ctx.l, fl = ctx.pl;
     var linePic = 'img/line-' + p.id + '-' + l.id + '.jpg';
     return script('vendor/jspdf.umd.min.js').then(function () {
-      return Promise.all([fonts(lang), photo(linePic).catch(function () { return photo(p.offerPic || p.card); }), photo(p.offerPic || p.card), p.location ? photo(p.location, 1080) : Promise.resolve(null),
+      return Promise.all([fonts(lang), photo(p.card), photo(linePic).catch(function () { return photo(p.offerPic || p.card); }), p.location ? photo(p.location, 1080) : Promise.resolve(null),
         photo(fl.img, 2200), logoPng(p.logo), logoPng(p.logo, NAVY), logoPng('img/brand-logo.svg'), logoPng('img/brand-logo.svg', NAVY)]);
     }).then(function (g) {
       var doc = draw({ jsPDF: root.jspdf.jsPDF, fonts: g[0], lang: lang, arabic: ELI.arabic,
@@ -984,7 +1001,8 @@
       year: function (y) { return 'السنة ' + y; }, rowDown: 'المقدم', rowBulk: 'دفعة', rowInst: function (n, of) { return 'القسط ' + n + ' من ' + of; },
       rentLine: function (v, y) { return 'العائد الإيجاري لك: ' + v + ' في نهاية كل سنة من أول ' + y + ' سنوات.'; },
       sMaint: 'الصيانة', maint: function (pc) { return 'الصيانة ' + pc + '% من سعر القائمة'; }, maintSub: function (d) { return 'دفعة واحدة قبل التسليم بسنة · ' + d; },
-      payable: 'إجمالي المستحق مع الصيانة', rowMaint: function (pc) { return 'الصيانة ' + pc + '%'; }
+      payable: 'إجمالي المستحق مع الصيانة', rowMaint: function (pc) { return 'الصيانة ' + pc + '%'; },
+      rowRent: function (pc) { return 'عائد إيجاري لك ' + pc + '%'; }
     } : {
       unitCode: 'Unit code', units: 'Units', use: 'Use', floor: 'Floor', area: 'Area', indoor: 'Indoor area', outdoor: 'Outdoor area',
       price: 'List price', totalPrice: 'Total list price', perM: 'Price per m²', thisUnit: 'This ' + ctx.use[0].toLowerCase() + ', ' + ctx.unitName, theseUnits: 'The ' + ctx.use[1] + ' in this offer: ' + ctx.unitName,
@@ -1002,21 +1020,24 @@
       year: function (y) { return 'Year ' + y; }, rowDown: 'Down payment', rowBulk: 'Bulk payment', rowInst: function (n, of) { return 'Instalment ' + n + ' of ' + of; },
       rentLine: function (v, y) { return 'Rent income to you: ' + v + ' at the end of each of the first ' + y + ' years.'; },
       sMaint: 'Maintenance', maint: function (pc) { return 'Maintenance, ' + pc + '% of the list price'; }, maintSub: function (d) { return 'One payment, one year before delivery · ' + d; },
-      payable: 'Total payable with maintenance', rowMaint: function (pc) { return 'Maintenance ' + pc + '%'; }
+      payable: 'Total payable with maintenance', rowMaint: function (pc) { return 'Maintenance ' + pc + '%'; },
+      rowRent: function (pc) { return 'Rent income to you ' + pc + '%'; }
     };
 
-    /* ============ 1. cover: the line's render, the logo and the line in the panel, the unit and the date ============ */
-    var PHT = 404;
+    /* ============ 1. cover: the project's render, the logo and the line in the panel, the unit and the date ============ */
+    /* 13 Dec 2026, his word: the cover is the project card render (the mall), page 2 the render of the unit's type.
+       The render is shown WHOLE, the full width at its own shape; the panel under it closes up to make room. */
+    var PHT = Math.min(500, Math.round(W * art.cover.h / art.cover.w)), SQ = PHT > 404 ? (H - 78 - PHT) / (H - 78 - 404) : 1;
     fill(C.ground); doc.rect(0, 0, W, H, 'F');
     cover(art.cover, 0, 0, W, PHT, 0.5, 0.5);
     fill(LIME); doc.rect(0, PHT, W, 3, 'F');
-    var BOXW = 400, BOXH = 100, BOXY = PHT + 56, fit = Math.min(BOXW / art.logoW.w, BOXH / art.logoW.h);
+    var BOXW = 400, BOXH = 100 * SQ, BOXY = PHT + 56 * SQ, fit = Math.min(BOXW / art.logoW.w, BOXH / art.logoW.h);
     image(art.logoW, (W - art.logoW.w * fit) / 2, BOXY + (BOXH - art.logoW.h * fit) / 2, art.logoW.w * fit, art.logoW.h * fit);
     var csub = RTL ? T.line + ' · ' + T.lineKind : String(T.line + ' · ' + T.lineKind).toUpperCase();
     font('light', 20);
     var csz = Math.min(RTL ? 20 : 24, 20 * (W - 2 * (M + 10)) / (width(csub) + csub.length * 1.5));
-    font('light', csz); ink('#FFFFFF'); put(csub, W / 2, BOXY + BOXH + 40, { align: 'center', charSpace: 1.5 });
-    var uy0 = PHT + 300, tsz = 34;
+    font('light', csz); ink('#FFFFFF'); put(csub, W / 2, BOXY + BOXH + 40 * SQ, { align: 'center', charSpace: 1.5 });
+    var uy0 = PHT + 300 * SQ, tsz = 34;
     font('normal', tsz); while (width(T.title) > W - 2 * M - 20 && tsz > 16) { tsz -= 2; font('normal', tsz); }
     ink('#FFFFFF'); put(T.title, M + 10, uy0);
     font('light', 11); put([T.floor, T.area].join('   ·   '), M + 10, uy0 + 24);
@@ -1039,8 +1060,39 @@
     put(String(EN.place).toUpperCase() + ' /', M, ry + 19, { abs: true }); put(String(EN.where).toUpperCase(), M, ry + 34, { abs: true });
     put(String(EN.kind).toUpperCase(), W - M, ry + 27, { align: 'right', abs: true });
     var ry2 = ry + 62, rh = art.map ? 210 : 330;
-    cover(art.render, M, ry2, PW, rh, 0.5, 0.5);
     var facts0 = T.facts.slice(0, 4), fy0 = ry2 + rh + 34;
+    /* 13 Dec 2026 (his word: 9MC's PDF picture = its project card render): a render that is not a wide strip is shown
+       WHOLE, the full width of the page at its own shape (never cropped); under it the location map, square, beside
+       the facts in two rows of two. Arabic mirrors the row: the map on the right. */
+    var tallR = art.render.h / art.render.w > 0.7;   /* the card renders are 0.83; the wide PDF pictures (East, Circle) 0.63 keep their strip */
+    if (tallR) {
+      var BOT = H - 70, ROWMIN = 130, rw = PW, rhT = PW * art.render.h / art.render.w;
+      if (ry2 + rhT + 20 + ROWMIN > BOT) { rhT = BOT - ROWMIN - 20 - ry2; rw = rhT * art.render.w / art.render.h; }
+      image(art.render, M + (PW - rw) / 2, ry2, rw, rhT);
+      var rowT = ry2 + rhT + 20, rowH = BOT - rowT, side = art.map ? rowH : 0, gapS = art.map ? 20 : 0;
+      if (art.map) contain(art.map, RTL ? W - M - side : M, rowT, side, side);
+      var lx = function (x) { return x; };   /* Ln mirrors Arabic itself */
+      var FX = M + side + gapS, FW = PW - side - gapS, cwF = FW / 2, chF = rowH / 2;
+      stroke(C.rule, 0.6);
+      [0, 1, 2].forEach(function (k) { Ln(lx(FX), rowT + k * chF, lx(FX + FW), rowT + k * chF); });
+      facts0.forEach(function (f, i) {
+        var xx = FX + (i % 2) * cwF + (i % 2 ? 10 : 0), yy = rowT + Math.floor(i / 2) * chF + chF / 2 - 14;
+        label(f.k, xx, yy + 2);
+        font('semi', 9.5); ink(C.primary);
+        var lines = [], cur = '';
+        String(f.v).split(' ').forEach(function (w2) { var t2 = cur ? cur + ' ' + w2 : w2; if (cur && width(t2) > cwF - 18) { lines.push(cur); cur = w2; } else cur = t2; });
+        if (cur) lines.push(cur);
+        lines.slice(0, 2).forEach(function (ln, k) { put(ln, xx, yy + 18 + k * 12); });
+      });
+      stroke(C.rule, 0.6); Ln(lx(FX + cwF), rowT + 8, lx(FX + cwF), rowT + rowH - 8);
+      facts0 = [];
+    } else {
+      /* the type's render (16:9), whole at the page's width: its own height, never cropped */
+      rh = Math.min(art.map ? 300 : 360, PW * art.render.h / art.render.w);
+      var rw2 = rh * art.render.w / art.render.h;
+      image(art.render, M + (PW - rw2) / 2, ry2, rw2, rh);
+      fy0 = ry2 + rh + 34;
+    }
     if (facts0.length) {
       var fw = PW / facts0.length;
       stroke(C.rule, 0.6); Ln(M, fy0 - 16, M + PW, fy0 - 16);
@@ -1056,7 +1108,7 @@
       });
       stroke(C.rule, 0.6); Ln(M, fy0 + 50, M + PW, fy0 + 50);
     }
-    if (art.map) { var my0 = fy0 + 66; contain(art.map, M, my0, PW, H - 70 - my0); }
+    if (art.map && !tallR) { var my0 = fy0 + 66; contain(art.map, M, my0, PW, H - 70 - my0); }
     footer(2);
 
     /* ============ 3. your unit (or units): on the floor, lit, close up, with the facts ============ */
@@ -1189,6 +1241,12 @@
       return { what: r.kind === 'down' ? L8.rowDown : r.kind === 'bulk' ? L8.rowBulk : L8.rowInst(++qn, s.quarters), date: r.date, months: r.month, amount: r.amount };
     });
     var TW = W - 2 * M - 12, ty0 = 110, hhd = 22, rh2 = 15.4, PAD = 7, FIT = 34, GAP = 14, lastYr = 0;
+    /* 13 Dec 2026, his word: the dates the client COLLECTS rent stand out in the schedule (a lime row after that day's
+       payment, the amount with a plus). Never added to the payments: the table's re-added total skips them */
+    if (s.rent) s.rent.dates.forEach(function (d, k) {
+      var at = 0; items.forEach(function (it, i) { if (it.months <= 12 * (k + 1)) at = i + 1; });
+      items.splice(at, 0, { what: L8.rowRent(s.rent.pct), date: d, months: 12 * (k + 1), amount: s.rent.each, rent: true });
+    });
     if (s.maint) items.push({ what: L8.rowMaint(s.maint.pct), date: s.maint.date, months: 99999, amount: s.maint.amount, maint: true });
     items.forEach(function (it) { it.year = it.maint ? 0 : Math.max(1, Math.ceil(it.months / 12)); it.start = it.year !== lastYr; lastYr = it.year; });
     var split = items.length > FIT, cut = items.length;
@@ -1201,7 +1259,7 @@
     var per = Math.max.apply(null, tables.map(function (t) { return t.length; }));
     var tw = split ? (TW - GAP) / 2 : TW, bodyTop = ty0 + hhd, totalTop = bodyTop + per * rh2;
     var HEAD = L8.cols, keys = ['year', 'due', 'what', 'amt'];
-    function textOf(it, k) { return k === 'year' ? (it.start && !it.maint ? L8.year(it.year) : '') : k === 'due' ? T.day(it.date) : k === 'what' ? it.what : money(it.amount); }
+    function textOf(it, k) { return k === 'year' ? (it.start && !it.maint ? L8.year(it.year) : '') : k === 'due' ? T.day(it.date) : k === 'what' ? it.what : (it.rent ? '+ ' : '') + money(it.amount); }
     var bs = split ? 8 : 8.5, cols;
     for (;;) {
       cols = keys.map(function (k) {
@@ -1228,13 +1286,15 @@
       list.forEach(function (it, i) {
         var top = bodyTop + i * rh2;
         if (it.start) { fill(it.maint ? C.accentTint : C.years[(it.year - 1) % 2]); R(x0, top, tw, rh2, 'F'); }
+        if (it.rent) { fill(C.rentFill); R(x0, top, tw, rh2, 'F'); fill(LIME); R(x0, top, 3, rh2, 'F'); }
         cols.forEach(function (cl, ci) {
           if (cl.k === 'year') { if (!it.start) return; font('semi', bs); ink(C.primary); }
+          else if (it.rent) { font('semi', bs); ink(cl.k === 'amt' ? LIME_INK : C.primary); }
           else if (cl.k === 'amt') { font(it.start ? 'semi' : 'medium', bs); ink(C.primary); }
           else { font(it.start ? 'semi' : 'normal', bs); ink(C.text); }
           cell(textOf(it, cl.k), x0, ci, top, rh2, bs);
         });
-        running += it.amount;
+        if (!it.rent) running += it.amount;
       });
       stroke(C.tableRule, 0.45);
       var vx = x0; for (var ci = 0; ci < cols.length - 1; ci++) { vx += cols[ci].w; Ln(vx, bodyTop, vx, totalTop); }

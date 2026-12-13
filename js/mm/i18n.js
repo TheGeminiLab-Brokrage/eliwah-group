@@ -1504,6 +1504,10 @@
     'Maintenance and delivery': 'الصيانة والاستلام',
     'Delivery': 'الاستلام',
     'Maintenance': 'الصيانة',
+    /* 13 Dec 2026: the rent row of the payment table, and the rent tile (it showed in English on an Arabic page) */
+    'Rent income to you': 'عائد إيجاري لك',
+    'of price': 'من السعر',
+    'Rent income a year': 'العائد الإيجاري سنوياً',
     'Not on the offer': 'غير موجودة في العرض',
     /* build 155: the line names under each card's logo (Main Marks' design notes), our Arabic */
     'Premium offices with view': 'مكاتب بإطلالة مميزة',

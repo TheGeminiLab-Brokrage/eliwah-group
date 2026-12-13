@@ -583,3 +583,10 @@ body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-heig
 .mm-card.feature:hover .c-shot > img, .l-card:hover .l-shot > img { transform: none; }
 .c-blurb { margin: 0; font: 300 14.5px/1.5 var(--mm-font); color: var(--mm-white); }
 .mm-card.feature.soon .c-blurb { font-size: 13px; color: var(--mm-muted); }
+
+/* 13 Dec 2026, his word: the rent the client collects stands out in the payment table (js/offer.js table, .is-rent):
+   a lime edge, a lime wash, the amount in lime with a plus: money coming in, not going out */
+.q-sched tbody tr.is-rent td { background: color-mix(in srgb, var(--mm-accent) 22%, transparent); color: #fff; font-weight: 600; }
+.q-sched tbody tr.is-rent td:first-child { box-shadow: inset 3px 0 0 var(--mm-accent); }
+[dir="rtl"] .q-sched tbody tr.is-rent td:first-child { box-shadow: inset -3px 0 0 var(--mm-accent); }
+.q-sched tbody tr.is-rent td.num:nth-child(4) { color: var(--mm-accent); }
