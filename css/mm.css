@@ -623,3 +623,12 @@ body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-heig
 .q-mg-sum { margin: 0; font-size: 12.5px; color: var(--q-dim, #8B94AE); }
 /* the margin on a row of My activity / Team Pulse: "+7%", the list price on a tap */
 .mgx { margin-inline-start: 4px; padding: 1px 7px; border-radius: 8px; border: 1px solid rgba(168, 217, 87, .5); background: none; color: #A8D957; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+
+/* 17 Dec 2026 (his word): Reserved / On hold units show in amber, are never offered. One colour for both; the word says which. */
+.q-u.is-held { fill: rgba(224, 160, 48, .30); stroke: #D9971F; stroke-width: 2; cursor: default; pointer-events: none; animation: none; }
+.q-u-out.is-held { stroke-dasharray: 6 4; fill: rgba(224, 160, 48, .14); }
+.q-key.is-held { color: #E7B04A; }
+.q-key.is-held::before { background: rgba(224, 160, 48, .28); border: 1.5px solid #D9971F; }
+.q-unit.is-held, .q-unit.is-held:hover { cursor: default; background: transparent; border-color: rgba(217, 151, 31, .45); box-shadow: inset 3px 0 0 #D9971F; }
+.q-unit.is-held .q-ucode, .q-unit.is-held .q-umeta { opacity: .72; }
+.q-unit.is-held .q-uprice { color: #E7B04A; font-size: 13px; letter-spacing: .04em; }

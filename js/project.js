@@ -324,6 +324,9 @@
      { part, name, code, img, w, h, units: [{ no, m2, status, poly }] },
      made by scripts/make-units.js from the client's plan PDFs. -------- */
   function sellable(u) { return SELLABLE[u.status] === true; }
+  /* 17 Dec 2026, his word: a unit the list marks Reserved or On hold SHOWS, in its own colour, and is never offered.
+     Only these words show; Sold, a blank, a typo or a removed row still hides the unit. Never sellable (fail closed). */
+  function heldKind(u) { var s = String(u.status || '').trim(); return /^reserved$/i.test(s) ? 'Reserved' : /^(on[\s-]*)?hold$|^held$/i.test(s) ? 'On hold' : ''; }
   function delivered(l) { var f = l.facts.filter(function (x) { return x.k === 'Delivered'; })[0]; return f ? f.v : ''; }
   function range(list) {
     var a = list.map(function (u) { return u.m2; }).filter(Boolean);
@@ -560,6 +563,9 @@
     zRead.addEventListener('click', function () { zoom(0, { x: 0.5, y: 0.5 }); });
     var key = el('p', 'q-plate-key');
     key.appendChild(el('span', 'q-key is-avail', 'Available'));
+    var keyHeld = el('span', 'q-key is-held', 'Reserved / on hold');
+    keyHeld.hidden = true;
+    key.appendChild(keyHeld);
     wrapP.appendChild(key);
     var said = el('p', 'q-plate-src');
     wrapP.appendChild(said);
@@ -597,6 +603,7 @@
       drawPlan(pl);
       zPl = pl; zi = 0; zoom(0, { x: 0.5, y: 0.5 });   /* a new floor opens whole */
       listUnits(pl);
+      keyHeld.hidden = !pl.units.some(function (u) { return heldKind(u) && u.poly && u.poly.length > 2; });
       s2.node.hidden = false; s3.node.hidden = true;
       /* a strip opens on its middle (measured once it is on the page) */
       if (swipeable()) draw.scrollLeft = (draw.scrollWidth - draw.clientWidth) / 2;
@@ -627,7 +634,24 @@
       pl.units.forEach(function (u, i) {
         if (!u.poly || u.poly.length < 3) return;          /* not traced yet: in the rows, not on the drawing */
         var ok = sellable(u);
-        if (!ok) return;                                     /* Main Marks: only what is for sale is drawn */
+        if (!ok) {                                           /* Main Marks: only what is for sale is drawn; Eliwah (17 Dec): plus Reserved / On hold, in another colour, not clickable */
+          var hk = heldKind(u);
+          if (!hk) return;
+          var hg = document.createElementNS(SVG, 'polygon');
+          hg.setAttribute('points', u.poly.map(function (pt) { return pt.join(','); }).join(' '));
+          hg.setAttribute('class', 'q-u is-held');
+          hg.setAttribute('data-code', u.code);
+          hg.setAttribute('role', 'img');
+          hg.setAttribute('aria-label', 'Unit ' + unitName(pl, u) + ', ' + hk + ', not available to offer');
+          svg.appendChild(hg);
+          if (u.out && u.out.length > 2) {
+            var hg2 = document.createElementNS(SVG, 'polygon');
+            hg2.setAttribute('points', u.out.map(function (pt) { return pt.join(','); }).join(' '));
+            hg2.setAttribute('class', 'q-u q-u-out is-held');
+            svg.insertBefore(hg2, hg);
+          }
+          return;
+        }
         var g = document.createElementNS(SVG, 'polygon');
         g.setAttribute('points', u.poly.map(function (pt) { return pt.join(','); }).join(' '));
         g.setAttribute('class', 'q-u is-avail');
@@ -663,7 +687,8 @@
       var list = pl.units.filter(sellable).slice();
       var how = sort.value;
       list.sort(function (a, b) { return how === 'area' ? (a.m2 - b.m2 || natural(a, b)) : how === 'areaD' ? (b.m2 - a.m2 || natural(a, b)) : natural(a, b); });
-      if (!list.length) { rows.appendChild(el('p', 'q-empty', 'No ' + use[1] + ' are available on this floor right now.')); return; }
+      var held = pl.units.filter(function (u) { return heldKind(u); }).sort(natural);
+      if (!list.length && !held.length) { rows.appendChild(el('p', 'q-empty', 'No ' + use[1] + ' are available on this floor right now.')); return; }
       list.forEach(function (u) {
         var r = el('button', 'q-unit');
         r.type = 'button';
@@ -673,6 +698,16 @@
         var pr = priceOf(pl, u);
         r.appendChild(el('span', 'q-uprice', pr.v ? egp(pr.v) : m2(u.m2) + ' m²'));
         r.addEventListener('click', function () { pickUnit(u, true); });
+        rows.appendChild(r);
+      });
+      /* Reserved / On hold: listed after the available ones, in their own colour, with the word instead of a price, and no tap */
+      held.forEach(function (u) {
+        var r = el('button', 'q-unit is-held');
+        r.type = 'button'; r.disabled = true;
+        r.setAttribute('data-code', u.code);
+        r.appendChild(el('span', 'q-ucode', unitName(pl, u)));
+        r.appendChild(el('span', 'q-umeta', use[0] + ' · ' + m2(u.m2) + ' m²' + (u.outM2 ? ' + ' + m2(u.outM2) + ' m² outdoor' : '')));
+        r.appendChild(el('span', 'q-uprice', heldKind(u)));
         rows.appendChild(r);
       });
     }
