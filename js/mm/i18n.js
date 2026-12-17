@@ -2187,7 +2187,7 @@
     fourth: 'الرابع', fifth: 'الخامس' };
   var USE_ONE = { Clinic: 'عيادة', Admin: 'مكتب', Commercial: 'محل', Serviced: 'وحدة فندقية' };
   var USE_MANY = { Clinic: 'العيادات', Admin: 'المكاتب', Commercial: 'الوحدات التجارية', Serviced: 'الوحدات الفندقية' };
-  var STATUS = { Available: 'متاحة', 'On hold': 'محجوزة مؤقتاً', Hold: 'محجوزة مؤقتاً', Sold: 'مباعة' };
+  var STATUS = { Available: 'متاحة', Reserved: 'محجوزة', 'On hold': 'محجوزة مؤقتاً', Hold: 'محجوزة مؤقتاً', Sold: 'مباعة' };
   var MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 

@@ -51,10 +51,12 @@
           var code = String(u.code || '').toUpperCase();
           var price = u.livePrice > 0 ? u.livePrice : (P[code] > 0 ? P[code] : null);
           var sellable = u.status === 'Available' && price > 0;
-          if (!(sellable || u.status === 'On hold')) return;
+          /* 17 Dec 2026: Reserved and On hold both go in the file, as the plan shows them (js/project.js heldKind) */
+          var held = /^reserved$/i.test(String(u.status).trim()) ? 'Reserved' : /^(on[\s-]*)?hold$|^held$/i.test(String(u.status).trim()) ? 'On hold' : '';
+          if (!(sellable || held)) return;
           rows.push([order, u.code, p.name, '', pl.name, l ? (TYPE[l.id] || 'Unit') : 'Unit', l ? l.name : '', u.m2 || null,
             pl.fresh ? t('The live list') : t('The list saved with the build'), price,
-            t(sellable ? 'Available' : 'On hold'), sellable ? t('Yes') : t('No'),
+            t(sellable ? 'Available' : held), sellable ? t('Yes') : t('No'),
             u.poly && u.poly.length ? t('Yes') : t('No'), sellable ? t('Yes') : t('No'), dm ? dm / 12 : '']);
         });
       });
