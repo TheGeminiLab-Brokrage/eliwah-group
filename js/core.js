@@ -242,7 +242,7 @@
     plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
     /* build 13: on the store the + is Main Marks' own: it opens Record on My activity (my.html#record), where it saves.
        Off the store (the demo), the Record sheet here, which says it is available soon. */
-    plus.addEventListener('click', function () { if (window.MM && MM.auth && MM.auth.real && MM.auth.real()) location.href = LEAD ? 'manager.html' : 'my.html#record'; else N.record(); });   /* a manager records from Team Pulse's own + */
+    plus.addEventListener('click', function () { if (window.MM && MM.auth && MM.auth.real && MM.auth.real()) location.href = LEAD ? 'manager.html#record' : 'my.html#record'; else N.record(); });   /* a manager records from Team Pulse's own + */
     var wrap = N.el('div', 'sbar-wrap');
     wrap.appendChild(bar);
     if (!MKT) wrap.appendChild(plus);

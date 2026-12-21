@@ -3567,6 +3567,11 @@
     if (SCREENS[asked] && (MY ? asked === 'my' || asked === 'profile' : asked !== 'my')) look.tab = asked;
     refresh(); compute(); draw();
     /* the plus button on the sales app's home lands here with the record form open */
-    if (MY && asked === 'record') openMyRecord();
+    /* build 39 (Muhanad, 21 Dec 2026): the + on Quick offer lands here with the page's own animation, and Record slides up once it has gone.
+       The mark is taken off the address so that a reload does not open Record again. */
+    if (asked === 'record') pulse.after(function () {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* the address stays */ }
+      if (MY) openMyRecord(); else if (B.add) openRecord();
+    });
   }
 }());
