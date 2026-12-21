@@ -783,7 +783,7 @@
       for (d = from; d >= to; d--) {
         if (!by[d]) continue;
         out += '<div class="gl-day"><p><span>' + DAY[B.dateOf(d).getDay()] + ' · ' + fmt(d) + '</span><b>' + by[d].length + '</b></p><div class="feed">' + by[d].slice().sort(function (a, b) { return a.t - b.t; }).map(function (e) {
-          var how = sentHow(e), tap = !MY && (ADM || e.k !== 'offer');
+          var how = sentHow(e), tap = (!MY || !!B.removeWhy) && (ADM || e.k !== 'offer' || !!B.removeWhy);
           return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + hhmm(e.t) + '</time><span>' + (kinds ? KIND[kindOf(e)] + sentTimes(e) + corrPill(e, !tap) + '<small>' + (MY ? '' : people(e) + ' · ') + detail(e) + '</small>'
             : e.c !== null ? nm(book[e.c].name) + sentTimes(e) + corrPill(e, !tap) + '<small>' + detail(e) + '</small>' : detail(e) + sentTimes(e) + corrPill(e, !tap)) +
             (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>';
@@ -869,7 +869,7 @@
     /* build 136: on the manager's page an ENTRY in a feed opens to its own sheet (who entered it, and the
        way to remove it with a reason). An offer is not an entry: it was sent, and it stays as it is. */
     function feed(list, withName) {
-      return '<div class="feed">' + list.map(function (e) { var how = sentHow(e), tap = !MY && (ADM || e.k !== 'offer'); return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + when(e) + '</time><span>' + what(e) + sentTimes(e) + corrPill(e, !tap) + '<small>' + [withName ? people(e) : '', detail(e)].filter(Boolean).join(' · ') + (e.k === 'cancel' ? ' · ' + WHYL[e.why] : '') + '</small>' + (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>'; }).join('') + '</div>';
+      return '<div class="feed">' + list.map(function (e) { var how = sentHow(e), tap = (!MY || !!B.removeWhy) && (ADM || e.k !== 'offer' || !!B.removeWhy); return '<div' + (tap ? ' class="tap" role="button" tabindex="0" data-e="' + esc(e.id) + '"' : '') + '><time>' + when(e) + '</time><span>' + what(e) + sentTimes(e) + corrPill(e, !tap) + '<small>' + [withName ? people(e) : '', detail(e)].filter(Boolean).join(' · ') + (e.k === 'cancel' ? ' · ' + WHYL[e.why] : '') + '</small>' + (how ? '<small class="how">' + how + '</small>' : '') + '</span></div>'; }).join('') + '</div>';
     }
     function kv(list) { return '<div class="kv' + (list.length === 4 ? ' k4' : '') + '">' + list.map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>'; }
 
@@ -1623,7 +1623,7 @@
       showSheet('<div><h3>' + KIND[kindOf(e)] + (e.u ? ' · ' + nm(e.u) : '') + '</h3><p class="role">' + (book[e.c] ? nm(book[e.c].name) + ' · ' : '') + fmt(e.d) + '</p></div>' + corrBox(e));
     }
     function openTeamEntry(e) {
-      var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
+      var rows = [[t('Brokerage company'), nm(cname38(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
       if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
@@ -1641,11 +1641,22 @@
       if (!B.removeWhy) act = '';
       else if (e.k === 'contract') act = '<p class="note">' + t('Only the admin can remove a contract. If this one is wrong, tell the admin what to change.') + '</p>';
       else if (e.k === 'reservation' && e.end) act = '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
-      else act = '<label class="fld">' + t('Why is it being removed') + '<input id="rmWhy" type="text" maxlength="200" autocomplete="off"></label><p class="note bad" id="rErr" hidden></p>' +
-        '<button class="btn" type="button" id="rmGo" data-id="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' +
-        '<p class="note">' + t('A reason is required. To correct an entry, remove it, then record it again with the plus. The removal and its reason are kept on record.') + '</p>';
-      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(book[e.c].name) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
-        '<div class="form">' + act + '<button class="btn ghost" type="button" data-c="' + e.c + '">' + t('Open the company’s page') + '</button></div>');
+      else act = undoForm38(e, t('A reason is required. To correct an entry, undo it, then record it again with the plus. The admin is told, and can bring it back.'));
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
+        '<div class="form">' + act + (e.c === null || e.c === undefined ? '' : '<button class="btn ghost" type="button" data-c="' + e.c + '">' + t('Open the company’s page') + '</button>') + '</div>');
+    }
+    /* ELIWAH BUILD 38 (Muhanad, 21 Dec 2026; Main Marks 239): one form for everyone who may undo an entry, with a reason. The store keeps the
+       entry and the reason in the history and the admin finds it waiting on her Home (mm_admin_undos). A contract stays the admin's alone. */
+    function cname38(e) { return e.c === null || e.c === undefined || !book[e.c] ? t('General broadcast') : book[e.c].name; }
+    function undoForm38(e, note) {
+      return '<label class="fld">' + t('Why are you undoing it') + '<input id="rmWhy" type="text" maxlength="200" autocomplete="off"></label><p class="note bad" id="rErr" hidden></p>' +
+        '<button class="btn" type="button" id="rmGo" data-id="' + esc(e.id) + '">' + t('Undo this entry') + '</button><p class="note">' + note + '</p>';
+    }
+    function myUndo38(e) {
+      if (!B.removeWhy) return (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') + '<p class="note">' + t('You can correct an entry on the day you made it. After that, your manager corrects it.') + '</p>';
+      if (e.k === 'contract') return (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') + '<p class="note">' + t('Only the admin can undo a contract. If this one is wrong, tell the admin what to change.') + '</p>';
+      if (e.k === 'reservation' && e.end) return '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
+      return '<div class="form">' + undoForm38(e, t('A reason is required. The admin is told, and can bring it back.')) + '</div>';
     }
     function removeTeamEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0], field = $('rmWhy'), btn = $('rmGo');
@@ -1653,11 +1664,11 @@
       var bad = function (msg) { var n = $('rErr'); if (n) { n.textContent = msg; n.hidden = false; } };
       if (!e || !btn || btn.disabled) return;
       if (why.length < 3) return bad(t('Write why it is being removed.'));
-      var what = KIND[kindOf(e)] + ' · ' + book[e.c].name;
+      var what = KIND[kindOf(e)] + ' · ' + cname38(e);
       btn.disabled = true; btn.classList.add('busy');
       B.removeWhy(id, why).then(function () {
         load(); refresh(); compute(); closeSheet(); draw(true);
-        toast(t('Removed: {what}', { what: what }));
+        toast(t('Undone: {what}. The admin is told.', { what: what }));
       }, function (x) { if ($('rmGo')) { $('rmGo').disabled = false; $('rmGo').classList.remove('busy'); bad(notRemoved(x)); } });
     }
     /* the store's refusal of a removal, in words */
@@ -1752,7 +1763,7 @@
     function openEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
       if (!MY) return openTeamEntry(e);
-      var rows = [[t('Brokerage company'), nm(book[e.c].name)], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
+      var rows = [[t('Brokerage company'), nm(cname38(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
       if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
@@ -1761,9 +1772,7 @@
       if (isVisit(e)) rows.push([t('What followed'), followed(e).text]);
       if (e.k === 'reservation') rows.push([t('Today'), fateOf(e)]);
       rows = rows.concat(meetFacts(e));                                   /* build 145 */
-      showSheet('<div><h3>' + KIND[e.k] + '</h3><p class="role">' + nm(book[e.c].name) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
-        (B.removable(e) ? '<button class="btn ghost" type="button" data-rm="' + esc(e.id) + '">' + t('Remove this entry') + '</button>' : '') +
-        '<p class="note">' + t('You can correct an entry on the day you made it. After that, your manager corrects it.') + '</p>');
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) + myUndo38(e));
     }
     function removeEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;

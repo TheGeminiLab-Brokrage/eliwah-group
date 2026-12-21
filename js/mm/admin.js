@@ -96,7 +96,7 @@
   /* ---- the store ------------------------------------------------------ */
   var people = [], teams = [], companies = [];
   /* build 149: who serves a company (circle: company id -> person ids) and who asked to (asks) */
-  var circle = {}, asks = [];
+  var circle = {}, asks = [], undos = [];   /* build 38: entries undone by others, until she has seen them */
   /* build 226 (Muhanad, 30 Nov 2026): when each person last had the app open (person id -> moment). Counted from
      OPEN_SINCE, the day the app began to say so; null on a store that does not answer, and then nothing is shown. */
   var opened = null, OPEN_SINCE = '2026-12-07';
@@ -112,12 +112,14 @@
          then simply has nobody named on any company and no requests, as before. */
       getAll('/rest/v1/mm_company_agents?select=company_id,person_id&order=company_id.asc,person_id.asc').catch(function () { return []; }),
       getAll('/rest/v1/mm_company_asks?select=company_id,person_id,status,asked_at&order=asked_at.desc,company_id.asc,person_id.asc').catch(function () { return []; }),
-      rpc('mm_admin_opened').catch(function () { return null; })
+      rpc('mm_admin_opened').catch(function () { return null; }),
+      rpc('mm_admin_undos').catch(function () { return null; })
     ]).then(function (r) {
       if (r[0].status !== 200 || r[1].status !== 200) throw new Error('store');
       people = r[0].body; teams = r[1].body; companies = r[2];
       circle = {}; r[3].forEach(function (x) { (circle[x.company_id] = circle[x.company_id] || []).push(x.person_id); });
       asks = r[4];
+      undos = r[6] && r[6].status === 200 && Array.isArray(r[6].body) ? r[6].body : [];
       opened = null;
       if (r[5] && r[5].status === 200 && Array.isArray(r[5].body)) { opened = {}; r[5].body.forEach(function (x) { if (x.last_opened) opened[x.id] = x.last_opened; }); }
     });
@@ -636,8 +638,31 @@
   function notes() {
     return companies.filter(function (c) { return c.pending; }).map(function (c) { var by = person(c.proposed_by); return { k: 'name', kind: t('New name'), title: c.name, line: by ? t('Sent by {name}', { name: nm(by.name) }) : '', go: function () { openPending(c); } }; })
       .concat(asks.filter(function (a) { return a.status === 'waiting' && company(a.company_id) && person(a.person_id); }).map(function (a) { return { k: 'ask', kind: t('Wants a company'), title: person(a.person_id).name, line: nm(company(a.company_id).name) + ' · ' + t('now with {who}', { who: servedText(a.company_id) }), go: function () { openAsk(a.company_id, a.person_id); } }; }))
-      .concat(people.filter(function (p) { return p.active && p.wrong_names >= 3; }).map(function (p) { return { k: 'block', kind: t('Blocked'), title: p.name, line: t('3 wrong company names'), go: function () { openPerson(p.id); } }; }));
+      .concat(people.filter(function (p) { return p.active && p.wrong_names >= 3; }).map(function (p) { return { k: 'block', kind: t('Blocked'), title: p.name, line: t('3 wrong company names'), go: function () { openPerson(p.id); } }; }))
+      /* build 38: an entry someone undid, with their reason */
+      .concat(undos.map(function (a) { var d = a.detail || {}, by = person(a.by_id); return { k: 'undo', kind: t('Undone'), title: by ? by.name : '—', line: undoWhat38(d) + ' · ' + (d.reason ? '“' + esc(d.reason) + '”' : t('taken back the same day')), go: function () { openUndo38(a); } }; }));
   }
+  /* build 38: what was undone, in a few words; and her card for it: bring it back, or seen */
+  function undoWhat38(d) {
+    var K = { orientation: t('Orientation'), workshop: t('Workshop'), meeting: t('Meeting'), reservation: t('Reservation'), contract: t('Contract'), cancel: t('Cancelled reservation') };
+    var k = d.kind === 'offer' ? (d.company_id ? t('Special request') : t('General broadcast')) : K[d.kind] || d.kind || '';
+    var c = d.company_id && company(d.company_id);
+    return k + (c ? ' · ' + nm(c.name) : '');
+  }
+  function openUndo38(a) {
+    var d = a.detail || {}, by = person(a.by_id), who = person(d.person_id), when = '';
+    try { when = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(a.at)); } catch (e) { when = String(a.at || ''); }
+    var rows = [[t('What'), undoWhat38(d)], [t('Sales agent'), who ? nm(who.name) : '—'], [t('Date'), '<bdi>' + esc(dayOf38(d.on_date)) + '</bdi>'], [t('Undone by'), by ? nm(by.name) + ' · ' + esc(t(roleWord38(by.role))) : '—'], [t('When'), '<bdi>' + esc(when) + '</bdi>'], [t('Reason'), d.reason ? esc(d.reason) : t('taken back the same day')]];
+    showSheet('<div><h3>' + t('Undone') + '</h3><p class="role">' + t('Bring it back if it should not have gone. Either way it stays in the history.') + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="form"><p class="note bad" id="uErr" hidden></p><button class="btn" type="button" id="uBack">' + t('Bring it back') + '</button><button class="btn ghost" type="button" id="uSeen">' + t('Seen, leave it undone') + '</button></div>');
+    var fail = function (x) { var n = $('uErr'); if (n) { n.textContent = x === 'MM_ALREADY_THERE' ? t('It is already back.') : x === 'MM_RESERVATION_NOT_OPEN' ? t('Its reservation was signed or cancelled since: it cannot come back on its own.') : x === 'MM_UNIT_RESERVED' || x === 'MM_UNIT_CONTRACTED' ? t('That unit has been reserved or signed since: it cannot come back.') : t('This was not saved. Try again.'); n.hidden = false; } ['uBack', 'uSeen'].forEach(function (k) { if ($(k)) $(k).disabled = false; }); };
+    var code = function (r) { return r && r.body && r.body.message ? (/MM_[A-Z_]+/.exec(r.body.message) || [''])[0] : ''; };
+    var seen = function (msg) { return rpc('mm_admin_seen', { p_audit: a.id }).then(function (r) { if (r.status !== 200) return fail(code(r)); saved = true; closeSheet(); again(msg); }, function () { fail(''); }); };
+    $('uBack').onclick = function () { this.disabled = true; $('uSeen').disabled = true; rpc('mm_admin_restore', { p_audit: a.id }).then(function (r) { if (r.status !== 200) return fail(code(r)); seen(t('It is back, and counted again.')); }, function () { fail(''); }); };
+    $('uSeen').onclick = function () { this.disabled = true; $('uBack').disabled = true; seen(t('Seen. It stays undone, and in the history.')); };
+  }
+  function dayOf38(iso) { var p = String(iso || '').split('-'); try { return p.length === 3 ? new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]))) : String(iso || ''); } catch (e) { return String(iso || ''); } }
+  function roleWord38(r) { return r === 'sales' ? 'Sales agent' : r === 'sales_manager' ? 'Sales manager' : r === 'director' ? 'Sales director' : r === 'cco' ? 'CCO' : 'Admin'; }
   function noteDots(n, at) { var s = ''; for (var i = 0; i < n; i++) s += '<i' + (i === at ? ' class="on"' : '') + '></i>'; return n > 1 && n <= 12 ? s : ''; }
   function noteBar() {
     var l = notes();

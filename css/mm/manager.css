@@ -337,7 +337,7 @@ html[lang="ar"] .mv-step span { font-size: 10px; }
 body.adm-page .adm-qa svg { color: var(--ink); opacity: .75; }
 body.adm-page .dlb button:first-child { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: var(--ink); }
 /* the notifications: one bar on Home that slides, and the pop-up she swipes through. One kind, one colour. */
-.k-name { --k: #E8C24A; } .k-ask { --k: #6EA8FF; } .k-block { --k: #FF6B5E; }
+.k-name { --k: #E8C24A; } .k-ask { --k: #6EA8FF; } .k-block { --k: #FF6B5E; } .k-undo { --k: var(--acc, #A8D957); }   /* build 38: an entry someone undid */
 .adm-notes { display: grid; gap: 8px; padding: 14px 14px 12px; border-radius: 22px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 .adm-notes.clear { display: flex; align-items: center; gap: 10px; min-height: 56px; font-size: 16px; }
 .nt-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--good); color: #000; font-weight: 800; }

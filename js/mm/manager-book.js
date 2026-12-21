@@ -279,8 +279,7 @@
       var e = events.filter(function (x) { return x.id === id; })[0];
       if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
       if (String(reason || '').replace(/\s+/g, ' ').trim().length < 3) return Promise.reject(new Error('MM_NO_REASON'));
-      if (e.k === 'offer') return Promise.reject(new Error('MM_NOT_ALLOWED'));
-      if (e.k === 'contract') return Promise.reject(new Error('MM_ADMIN_ONLY'));
+      if (e.k === 'contract') return Promise.reject(new Error('MM_ADMIN_ONLY'));   /* build 38: an offer is undone like any entry */
       if (e.k === 'reservation' && e.end) return Promise.reject(new Error('MM_RESERVATION_NOT_OPEN'));
       events.splice(events.indexOf(e), 1);
       reopen();
@@ -666,7 +665,8 @@
          team, never a contract; the store decides, keeps the whole entry with the reason in the history,
          and refuses with a code the page has the words for. Only where someone leads. */
       /* a director corrects for his teams (his word, 2026-10-10); the CCO reads only (the store: mm_remove) */
-      removeWhy: !lead || adm || me.role === 'cco' ? undefined : function (id, reason) {
+      /* ELIWAH build 38 (his word, 21 Dec 2026: "allow the sales to undo an entry ... a reason ... the admin notified"): a sales agent too (his own, any day), and the CCO. Never a contract. The admin has her own path. */
+      removeWhy: adm ? undefined : function (id, reason) {
         var e = events.filter(function (x) { return x.id === id; })[0];
         if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
         return rpc('mm_remove', { p_id: id, p_reason: reason }).then(function () {

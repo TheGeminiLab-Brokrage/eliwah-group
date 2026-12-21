@@ -70,7 +70,7 @@
       if (/units|plans|company|unitOne/.test(key)) l.push(once('units', X.unitsRead));
       if (/plans|company/.test(key)) l.push(once('sends', function () { return X.getAll('/rest/v1/mm_offer_sends?select=event_id,offer_key&offer_key=not.is.null&order=client_ref.asc'); }));
       if (key === 'search') l.push(once('searches', function () { return X.getAll('/rest/v1/mm_searches?select=id,person_id,team_id,on_date,line,criteria,found,times&order=id.asc'); }));
-      if (key === 'corr') l.push(once('corr', function () {
+      if (key === 'corr' || key === 'undo') l.push(once('corr', function () {
         return Promise.all([X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=in.(edit,restore,remove,take_back)&order=id.desc'), X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=eq.record&' + encodeURIComponent('detail->>added') + '=eq.true&order=id.desc')]).then(function (a) { return a[0].concat(a[1]).sort(function (x, y) { return x.at < y.at ? 1 : -1; }); });
       }));
       if (key === 'company') l.push(once('co:' + S.arg, function () { return X.getAll('/rest/v1/mm_audit?select=id,at,by_id,action,detail&action=in.(add_company,set_company,approve_company,merge_company,set_company_agents,propose_company)&or=(' + encodeURIComponent('detail->>id') + '.eq.' + S.arg + ',' + encodeURIComponent('detail->>into') + '.eq.' + S.arg + ')&order=id.desc'); }));
@@ -316,6 +316,20 @@
         m.answer = t('{n} in these dates.', { n: many(K.length, 'change') });
         sec({ kicker: t('History'), title: t('What changed'), text: [t('Every change, removal and added entry, with the old value, the new one and the reason. Nobody can edit these lines.')], notes: [m.answer], tables: [{ pdfOnly: true, title: t('What changed'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('Entry'), w: 19, wrap: true }, { h: t('What'), w: 15, wrap: true }, { h: t('Old value'), w: 30, wrap: true }, { h: t('New value'), w: 30, wrap: true }, { h: t('Reason'), w: 25, wrap: true }], rows: [].concat.apply([], K.map(function (x) { var l = x.h.action === 'edit' ? MM.corrected(x.d.changed || [], true) : [[x.what, '', '']]; return l.map(function (c) { return [new Date(x.h.at), x.title, c[0], c[1], c[2], x.d.reason ? t(x.d.reason) : '']; }); })) }, { excelOnly: true, title: t('What changed'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('By'), w: 18 }, { h: t('What'), w: 16 }, { h: t('Entry'), w: 26 }, { h: t('Brokerage company'), w: 22 }, { h: t('Sales agent'), w: 20 }, { h: t('Old value and new value'), w: 60 }, { h: t('Reason'), w: 24 }], rows: K.map(function (x) { return [new Date(x.h.at), x.by, x.what, x.title, co(x.d.company_id), pn(x.d.person_id), x.ch.join(AR ? '؛ ' : '; '), x.d.reason ? t(x.d.reason) : '']; }) }] });
       }
+      else if (key === 'undo') {
+        /* ELIWAH BUILD 38 (Muhanad, 21 Dec 2026: "the admin should have a report for undo entries"): every entry a sales agent, manager,
+           director or the CCO undid in the dates, with who, what, which agent and company, and the reason. The admin's own removals are
+           in All corrections. */
+        var UK = (have('corr') || []).filter(function (h) { var p = X.person(h.by_id); return /^(remove|take_back)$/.test(h.action) && p && p.role !== 'admin'; }).map(function (h) { var d = h.detail || {}, p = X.person(h.by_id); return { h: h, d: d, day: X.cairoDay(h.at), by: p ? p.name : '', role: p ? p.role : '', title: (A.KIND[A.kindOf(d)] || '') + (parts(d).length ? ' ' + parts(d).map(function (x) { return x.c; }).join(', ') : ''), why: d.reason ? d.reason : t('taken back the same day') }; }).filter(function (x) { return x.day >= r.from && x.day <= r.to || r.all; });
+        var ubp = {}; UK.forEach(function (x) { ubp[x.by] = (ubp[x.by] || 0) + 1; });
+        var ubl = Object.keys(ubp).sort(function (p, q) { return ubp[q] - ubp[p] || p.localeCompare(q); });
+        m.title = t('Undone entries'); m.kind = t('History'); m.none = !UK.length; m.big = many(UK.length, 'entry'); m.line = t('newest first');
+        m.tiles = [[t('Undone'), UK.length], [t('By sales agents'), n2(UK, function (x) { return x.role === 'sales'; })], [t('By managers and above'), n2(UK, function (x) { return x.role !== 'sales'; })]];
+        m.blocks.push({ h: t('Who undid most'), rows: ubl.map(function (b) { return { nm: b, sub: '', v: ubp[b], s: t('undone'), pct: ubp[ubl[0]] ? ubp[b] / ubp[ubl[0]] : 0 }; }) });
+        m.blocks.push({ h: t('What was undone'), rows: UK.map(function (x) { return { nm: x.title, sub: [co(x.d.company_id), pn(x.d.person_id), x.by, x.why, X.whenAt(x.h.at)].filter(Boolean).join(' · '), v: '', go: 'entry:' + x.d.id }; }) });
+        m.answer = t('{n} in these dates.', { n: many(UK.length, 'entry') });
+        sec({ kicker: t('History'), title: t('Undone entries'), text: [t('Every entry a sales agent, manager or director undid, with the reason they gave. The admin was told of each one.')], notes: [m.answer], tables: [{ pdfOnly: true, title: t('Undone entries'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('Undone by'), w: 20, wrap: true }, { h: t('Entry'), w: 25, wrap: true }, { h: t('Reason'), w: 35, wrap: true }], rows: UK.map(function (x) { return [new Date(x.h.at), x.by, x.title, x.why]; }) }, { excelOnly: true, title: t('Undone entries'), cols: [{ h: t('When'), w: 20, type: 'datetime' }, { h: t('Undone by'), w: 20 }, { h: t('Role'), w: 16 }, { h: t('Entry'), w: 26 }, { h: t('Brokerage company'), w: 22 }, { h: t('Sales agent'), w: 20 }, { h: t('Reason'), w: 40 }], rows: UK.map(function (x) { return [new Date(x.h.at), x.by, x.role, x.title, co(x.d.company_id), pn(x.d.person_id), x.why]; }) }] });
+      }
       m.blocks = m.blocks.filter(function (x) { return x.html || (x.rows || x.ev).length; });
       return m;
     }
@@ -324,7 +338,7 @@
     var ABOUT = [[t('Brokers'), [['visits', 'visit', t('Orientations and workshops'), t('Total, per team, per sales agent')], ['company', 'companies', t('One company'), t('Its whole history')], ['companies', 'companies', t('All companies'), t('Active, gone quiet, inactive, never asked')], ['lists', 'dl', t('Every list to download'), t('Effective, no meeting yet, new, movement, per team')]]],
       [t('Offers sent'), [['units', 'unit', t('Most requested units'), t('Units, types, floors, sizes')], ['plans', 'plans', t('Most requested payment plans'), t('Sent and signed')], ['search', 'search', t('Searches in Find a unit'), t('And those no unit fits')]]],
       [t('People'), [['team', 'people', t('Team activity'), t('Every director, team and sales agent')], ['agent', 'people', t('One team or one sales agent'), t('Everything recorded')]]],
-      [t('Results'), [['sales', 'coin', t('Sales'), t('Reservations and contracts, by team and agent')], ['corr', 'history', t('All corrections'), t('Old value, new value, who and when')], ['inventory', 'dl', t('Inventory'), t('Available and on hold, by line and building')]]]];
+      [t('Results'), [['sales', 'coin', t('Sales'), t('Reservations and contracts, by team and agent')], ['undo', 'history', t('Undone entries'), t('Who undid what, and why')], ['corr', 'history', t('All corrections'), t('Old value, new value, who and when')], ['inventory', 'dl', t('Inventory'), t('Available and on hold, by line and building')]]]];
     var IC = { unit: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 11h7V4M11 20v-5M15 11h5"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', coin: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M9 9.5h4.5a1.8 1.8 0 0 1 0 3.6H10a1.8 1.8 0 0 0 0 3.6h5"/>', visit: '<rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M12 15.5V20M8 20h8M8 11l2.5-2.5 2 2L16 7.5"/>' };
     function icon(k) { return IC[k] ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>' : X.svg(k); }
     function backBtn(label) { return '<button class="adm-back" type="button" data-rp-back>' + (AR ? '› ' : '‹ ') + esc(label) + '</button>'; }
@@ -371,7 +385,7 @@
         '<div class="rep-acts"><button class="btn" type="button" data-rp-dl="pdf">PDF</button><button class="btn ghost" type="button" data-rp-dl="xlsx">Excel</button></div></section>';
       return h + m.blocks.map(block).join('');
     }
-    function needReady() { return !(/units|plans|company/.test(S.key) && !have('units')) && !(/^(plans|company)$/.test(S.key) && !have('sends')) && !(S.key === 'search' && !have('searches')) && !(S.key === 'corr' && !have('corr')) && !(S.key === 'company' && !have('co:' + S.arg)); }
+    function needReady() { return !(/units|plans|company/.test(S.key) && !have('units')) && !(/^(plans|company)$/.test(S.key) && !have('sends')) && !(S.key === 'search' && !have('searches')) && !(/^(corr|undo)$/.test(S.key) && !have('corr')) && !(S.key === 'company' && !have('co:' + S.arg)); }
     function screen() { return S.key ? report() : list(); }
 
     /* ---- moving ---- */

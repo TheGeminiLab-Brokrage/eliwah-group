@@ -148,8 +148,13 @@
       return { type: kindOf(e), co: e.company_id || '', who: e.person_id || '', who2: e.person2_id || '', date: e.on_date, min: e.at_min, key: e.kind === 'offer' ? joined(parts(keyOf(e))) : '', unit: e.kind === 'offer' ? '' : e.unit_code || '', price: e.kind === 'offer' ? 0 : Number(e.value || 0),
         plan: e.plan || '', pd: e.plan_down == null ? null : Number(e.plan_down), py: e.plan_years == null ? null : Number(e.plan_years), online: !!e.online, via: e.channel || '', why: e.why || '' };
     }
+    /* ELIWAH BUILD 38 (Muhanad, 21 Dec 2026: "adding a missing meeting" had no project): a NEW entry carries the project it is about; the store
+       (mm_admin_add) already reads p.project. An entry already saved keeps its project (mm_admin_edit does not change it). */
+    function projects() { return ((typeof CONFIG !== 'undefined' && CONFIG.projects) || []).filter(function (p) { return p && p.id; }).map(function (p) { return [p.id, p.name]; }); }
+    function projName(id) { var p = projects().filter(function (x) { return x[0] === id; })[0]; return p ? p[1] : ''; }
     function fields(k) {
       var f = [['kind', t('What')]]; if (k !== 'broadcast' && k !== 'direct') f.push(['company', t('Company')]);
+      if (typeof ED !== 'undefined' && ED && ED.isNew) f.push(['project', t('Project')]);
       f.push(['person', t('Sales agent')]);
       if (/orient|work/.test(k)) f.push(['person2', t('Also went')]); else if (/reserv|contract|cancel/.test(k)) f.push(['person2', t('Split with')]);
       f.push(['date', t('Date')], ['time', t('Time')]);
@@ -163,7 +168,7 @@
     }
     function val(d, f) {
       switch (f) {
-        case 'kind': return KIND[d.type]; case 'company': return coName(d.co); case 'person': return pName(d.who); case 'person2': return d.who2 ? pName(d.who2) : t('Nobody');
+        case 'kind': return KIND[d.type]; case 'company': return coName(d.co); case 'project': return projName(d.project); case 'person': return pName(d.who); case 'person2': return d.who2 ? pName(d.who2) : t('Nobody');
         case 'date': return d.date ? X.dayText(d.date) : ''; case 'time': return d.min == null ? '' : hm(d.min);
         /* Arabic: the line starts with a unit code, and would be laid out left to right by it: the mark says right to left */
         case 'units': return (AR && d.key ? String.fromCharCode(8207) : '') + parts(d.key).map(function (x) { return x.c + (x.p ? ' (' + planWords(x.p) + ')' : ''); }).join(AR ? '، ' : ', ');
@@ -172,7 +177,7 @@
       }
       return '';
     }
-    var ORDER = ['kind', 'company', 'person', 'person2', 'date', 'time', 'units', 'unit', 'plan', 'price', 'online', 'channel', 'why'];
+    var ORDER = ['kind', 'company', 'project', 'person', 'person2', 'date', 'time', 'units', 'unit', 'plan', 'price', 'online', 'channel', 'why'];
     function nothing(f) { return f === 'company' ? t('No company') : t('Nothing'); }
     function diffs() {
       var a = draft(ED.e), b = ED.d, fa = {}, fb = {}, name = {};
@@ -275,9 +280,10 @@
         if (v === 'offer' && !d.co) return field('company'); entry();
       });
       if (f === 'company') return picker(t('Company'), X.companies().filter(function (c) { return !c.merged_into && (c.active || c.pending || c.id === d.co); }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (c) { return [c.id, c.name, c.pending ? t('Waiting for you') : '']; }), d.co, back, function (v) { d.co = v; if (d.type === 'broadcast') d.type = 'offer'; entry(); });
+      if (f === 'project') return picker(t('Project'), projects(), d.project, back, set('project'));
       if (f === 'person') return picker(t('Sales agent'), agents(), d.who, back, set('who'));
       if (f === 'person2') return picker(fields(d.type).filter(function (x) { return x[0] === 'person2'; })[0][1], [['', t('Nobody')]].concat(agents(true).filter(function (x) { return x[0] !== d.who; })), d.who2, back, set('who2'));
-      if (f === 'unit') return picker(t('Unit'), unitList(), d.unit, back, function (v) { var u = unit(v); d.unit = v; if (u && ED.isNew && !d.price) d.price = Number(u.u.listPrice || 0); entry(); }, { typed: typedUnit });
+      if (f === 'unit') return picker(t('Unit'), unitList(), d.unit, back, function (v) { var u = unit(v); d.unit = v; if (u && ED.isNew && u.project) d.project = u.project; if (u && ED.isNew && !d.price) d.price = Number(u.u.listPrice || 0); entry(); }, { typed: typedUnit });
       if (f === 'plan') return picker(t('Payment plan'), planList(unit(d.unit) ? unit(d.unit).p : ED.e.product).concat([['other', t('Another plan')]]), d.plan, back, function (v) {
         if (v === 'other') return otherPlan();
         var p = MM.contractPlan.list().filter(function (x) { return x.id === v; })[0]; if (p) { d.plan = v; d.pd = p.down; d.py = p.years; } entry();
@@ -409,7 +415,7 @@
       $('aK').onclick = function (ev) {
         var b = ev.target.closest('[data-k]'); if (!b) return; var k = b.dataset.k, n = nowCairo();
         ED = { isNew: true, mate: null, ref: 'adm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), e: { kind: k === 'broadcast' ? 'offer' : k },
-          d: { type: k, co: '', who: '', who2: '', date: n.d, min: n.m, key: '', unit: '', price: 0, plan: '', pd: null, py: null, online: false, via: /offer|broad/.test(k) ? 'pdf' : '', why: '' } };
+          d: { type: k, project: '', co: '', who: '', who2: '', date: n.d, min: n.m, key: '', unit: '', price: 0, plan: '', pd: null, py: null, online: false, via: /offer|broad/.test(k) ? 'pdf' : '', why: '' } };
         entry();
       };
     }
@@ -420,6 +426,8 @@
       if (d.unit) { p.unit_code = d.unit; p.product = u ? u.p : null; p.area = u ? u.u.area || null : null; p.value = d.price; }
       if (d.type === 'contract') { p.plan = d.plan; p.plan_down = d.pd; p.plan_years = d.py; }
       if (d.type === 'meeting') p.online = d.online;
+      p.project = d.project || (u && u.project) || '';
+      if (!p.project) { $('aErr').textContent = t('Choose the project.'); $('aErr').hidden = false; return; }
       btn.disabled = true;
       post('mm_admin_add', { p: p, p_reason: 'Missing entry' }, function () { X.closeSheet(); changed(); X.toast(t('Added, and counted for {name}.', { name: pName(d.who) })); }, function (msg) { btn.disabled = false; $('aErr').textContent = msg; $('aErr').hidden = false; $('aErr').scrollIntoView({ block: 'center' }); });
     }
