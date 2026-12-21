@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 35,
+  build: 36,
 
   brand: {
     name: 'Eliwah Group',
@@ -309,9 +309,7 @@ var CONFIG = {
          for key and circle is 3 years and the maintenance is paid 1 year before delivery" */
       maintenance: { pct: 10, month: 24 },
       name: 'Key Mall',
-      /* 9 Dec 2026, his word: "key mall is the one to be coming soon as it is not yet traced" (handoff to sales on 10 Dec).
-         Shown dimmed, never opened (project.js sends a soon project back to the list). Remove to open it. */
-      soon: true,
+      /* Key Mall OPENED 21 Dec 2026 (his word): all 51 listed units outlined (26 + 11 + 9 corrected by him, 5 of mine he marked right). */
       logo: 'img/key-logo.svg',
       place: 'New Capital',
       where: 'MU23 · Plot G13',
