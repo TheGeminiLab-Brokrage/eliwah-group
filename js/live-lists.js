@@ -86,11 +86,34 @@
   }
   /* a price on the list: "6,650,000" or 6650000.0 -> 6650000; anything else (blank, words) -> null, and no price is shown */
   function money(v) { var s = String(v == null ? '' : v).replace(/[,\s٬]/g, ''); return /^\d+(\.\d+)?(e\+?\d+)?$/i.test(s) && +s > 0 ? Math.round(+s) : null; }   /* "2.405E7" (99 Mall GR-22) = 24,050,000 */
+  /* 21 Dec 2026, his word: a typo that still plainly means Available is Available ("availble", "avaliable"); a status that
+     says hold / held / reserved / booked in any way is held (shown in its own colour, never offered); sold, contracted,
+     unavailable or a removed row stays hidden. Anything else is not sellable (fail closed). Held and sold words win over
+     the available test, so "Available - on hold" is held and "Unavailable" is never sellable. */
+  function lev(a, b) {
+    var p = [], i, j, c;
+    for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var prev = p[0]; p[0] = i;
+      for (j = 1; j <= b.length; j++) { c = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = c; }
+    }
+    return p[b.length];
+  }
+  function readStatus(raw) {
+    var t = String(raw == null ? '' : raw).toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return 'No status';
+    if (/sold|contract|cancel|unavail|not avail|handed|deliver/.test(t)) return String(raw).trim();
+    if (/reserv|book/.test(t)) return 'Reserved';
+    if (/hold|held/.test(t)) return 'On hold';
+    var w = t.split(' ')[0];
+    if (w.length >= 5 && (w.indexOf('avail') === 0 || lev(w, 'available') <= 2)) return 'Available';
+    return String(raw).trim();
+  }
   function applyMap(plans, map) {
     plans.forEach(function (pl) {
       pl.units.forEach(function (u) {
         var row = map[String(u.code).toUpperCase()];
-        u.status = !row ? 'No longer listed' : /^available$/i.test(row.status) ? 'Available' : (row.status || 'No status');
+        u.status = !row ? 'No longer listed' : readStatus(row.status);
         if (row && row.area) u.m2 = row.area;
         if (row && row.out !== null) u.outM2 = row.out;
         if (row) u.livePrice = row.price;
