@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 39,
+  build: 40,
 
   brand: {
     name: 'Eliwah Group',
@@ -466,6 +466,29 @@ var CONFIG = {
           ]
         }
       ]
+    },
+    {
+      /* build 40 (his word, 23 Dec 2026: "add a card in the eliwah sales app for blue sky and it should be in black and white mention
+         coming soon like we had key mall previously"): shown, never opened (soon). The render is Eliwah's own, whole, from the project
+         profile p.4 (1600 x 1032, no logos on it); the logo is the one on Eliwah's Blue Sky fact sheet. */
+      id: 'sky',
+      soon: true,
+      name: 'Blue Sky Mall',
+      logo: 'img/sky-logo.svg',
+      place: 'New Capital',
+      where: 'MU23 · Plot G4',
+      kind: 'Mixed-use',
+      cardKind: 'Mixed-use',
+      blurb: 'Shops, clinics, offices and hotel apartments in one building.',
+      card: 'img/sky-card.jpg',
+      ci: { ground: '#070B15', ink: '#ffffff', gold: '#A8D957' },
+      facts: [
+        { k: 'Structure', v: 'Ground + 9 floors + 3 parking levels' },
+        { k: 'Project area', v: '3,366 m²' },
+        { k: 'Location', v: 'Between R2 and R3, 2nd plot from Al Amal Axis' }
+      ],
+      factsSource: 'Eliwah Drive, Blue Sky Mall / Script / Blue sky MALL.docx; fact sheet (17 pages) for the unit types.',
+      lines: []
     }
   ]
 };

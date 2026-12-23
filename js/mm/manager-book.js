@@ -58,7 +58,7 @@
     /* Eliwah's own settings: my.html and manager.html swap CONFIG for Main Marks' shape (js/mm-config.js) and keep
        Eliwah's as ELI_CONFIG */
     var E = root.ELI_CONFIG || (typeof CONFIG !== 'undefined' ? CONFIG : {});
-    var list = E.projects || [], P = (root.ELI && root.ELI.PRODUCT) || {};
+    var list = (E.projects || []).filter(function (p) { return !p.soon; }), P =   /* build 40: a Coming soon project takes no meeting yet */ (root.ELI && root.ELI.PRODUCT) || {};
     return list.map(function (p) {
       var types = [];
       (p.lines || []).forEach(function (l) { var x = P[l.id] || l.name; if (x && types.indexOf(x) < 0) types.push(x); });
