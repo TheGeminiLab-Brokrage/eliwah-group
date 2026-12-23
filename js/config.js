@@ -8,7 +8,7 @@
    ------------------------------------------------------------------ */
 
 var CONFIG = {
-  build: 40,
+  build: 41,
 
   brand: {
     name: 'Eliwah Group',
@@ -472,6 +472,7 @@ var CONFIG = {
          coming soon like we had key mall previously"): shown, never opened (soon). The render is Eliwah's own, whole, from the project
          profile p.4 (1600 x 1032, no logos on it); the logo is the one on Eliwah's Blue Sky fact sheet. */
       id: 'sky',
+      first: true,   /* build 41, his word (23 Dec 2026): "push blue sky to be the first card" */
       soon: true,
       name: 'Blue Sky Mall',
       logo: 'img/sky-logo.svg',

@@ -150,7 +150,8 @@
     }
     /* ELIWAH BUILD 38 (Muhanad, 21 Dec 2026: "adding a missing meeting" had no project): a NEW entry carries the project it is about; the store
        (mm_admin_add) already reads p.project. An entry already saved keeps its project (mm_admin_edit does not change it). */
-    function projects() { return ((typeof CONFIG !== 'undefined' && CONFIG.projects) || []).filter(function (p) { return p && p.id && !p.soon; }).map(function (p) { return [p.id, p.name]; }); }
+    /* build 41: Eliwah's own projects. js/mm-config.js swaps CONFIG for Main Marks' shape, whose one project is "Eliwah Group", so the list offered only that. */
+    function projects() { var E = window.ELI_CONFIG || (typeof CONFIG !== 'undefined' ? CONFIG : {}); return (E.projects || []).filter(function (p) { return p && p.id && !p.soon; }).map(function (p) { return [p.id, p.name]; }); }
     function projName(id) { var p = projects().filter(function (x) { return x[0] === id; })[0]; return p ? p[1] : ''; }
     function fields(k) {
       var f = [['kind', t('What')]]; if (k !== 'broadcast' && k !== 'direct') f.push(['company', t('Company')]);

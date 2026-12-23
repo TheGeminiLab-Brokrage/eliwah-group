@@ -56,7 +56,7 @@
   tabs.style.setProperty('--n', places.length);
   tabs.appendChild(thumb);
   places.forEach(function (pl, i) {
-    var list = CONFIG.projects.filter(function (p) { return p.place === pl; }).sort(function (x, y) { return (x.soon ? 1 : 0) - (y.soon ? 1 : 0); })   /* 9 Dec, his word: the Coming soon card last */;
+    var list = CONFIG.projects.filter(function (p) { return p.place === pl; }).sort(function (x, y) { function k(p) { return p.first ? -1 : p.soon ? 1 : 0; } return k(x) - k(y); })   /* 9 Dec, his word: a Coming soon card last; build 41: unless config says first */;
     var b = el('button', 'pj-tab');
     b.type = 'button';
     b.id = 'pj-tab-' + i;
