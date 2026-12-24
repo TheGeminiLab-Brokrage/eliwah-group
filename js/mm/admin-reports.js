@@ -219,12 +219,17 @@
 
       else if (key === 'search') {
         var Q = (have('searches') || []).filter(function (x) { return A.inR(x, r); }), tim = function (l) { return l.reduce(function (s, x) { return s + x.times; }, 0); }, none = Q.filter(function (x) { return !x.found; });
-        var lineOf = function (id) { var o = null; ((typeof CONFIG !== 'undefined' && CONFIG.projects) || []).forEach(function (p) { (p.lines || []).forEach(function (l) { if (l.id === id) o = l; }); }); return o; };
+        /* ROUND 1 (24 Dec 2026): in words. On this page CONFIG is Main Marks' shape with no lines in it, so the report printed the
+           codes ("commercial · e40"). Eliwah's own projects are in ELI_CONFIG; the sizes are the finder's (js/finder.js). */
+        var lineOf = function (id, pid) { var o = null; ((root.ELI_CONFIG || {}).projects || []).forEach(function (p) { if (p.id === pid) (p.lines || []).forEach(function (l) { if (l.id === id) o = { id: l.id, name: p.name + ' · ' + t(l.name) }; }); }); return o; };
+        var SIZES = { e20: [0, 20], e30: [21, 30], e40: [31, 40], e60: [41, 60], b80: [61, 80], b100: [81, 100], b120: [101, 120], b150: [121, 150], b200: [151, 200], b300: [201, 300], bmax: [300, 0] };
+        var sizeOf = function (s) { var z = SIZES[s]; return z ? (!z[0] ? t('Up to {n} m²', { n: z[1] }) : !z[1] ? t('Over {n} m²', { n: z[0] }) : t('{a}–{b} m²', { a: z[0], b: z[1] })) : /^a\d/.test(s) ? t('{n} m²', { n: s.slice(1) }) : s; };
+        var floorOf = function (f) { return f === 'ground' ? t('Ground floor') : f === 'lower' ? t('Lower ground floor') : /^f\d+$/.test(f) ? t('Floor {n}', { n: f.slice(1) }) : f; };
         var lab = function (x) {
-          var l = lineOf(x.line), c = x.criteria || {}, fl = l && l.filters || {}, o = [l ? t(l.name) : x.line];
-          (c.sizes || []).forEach(function (s) { var z = (fl.sizes || []).filter(function (y) { return y.id === s; })[0]; o.push(z ? t(z.label) : /^a\d/.test(s) ? t('{n} m²', { n: s.slice(1) }) : s); });
-          (c.floors || []).forEach(function (f) { o.push(MM.tx.floorShort(f, f.charAt(0).toUpperCase() + f.slice(1))); });
-          if (c.max) o.push(t('up to {v}', { v: egp(c.max) })); else if (c.min) o.push(t('over {v}', { v: egp(c.min) }));
+          var l = lineOf(x.line, x.project), c = x.criteria || {}, fl = {}, o = [l ? l.name : x.line];
+          (c.sizes || []).forEach(function (s) { o.push(sizeOf(s)); });
+          (c.floors || []).forEach(function (f) { o.push(floorOf(f)); });
+          if (c.max && c.min) o.push(t('from {a} to {b}', { a: egp(c.min), b: egp(c.max) })); else if (c.max) o.push(t('up to {v}', { v: egp(c.max) })); else if (c.min) o.push(t('over {v}', { v: egp(c.min) }));
           if (c.cash != null) o.push(t('{v} down', { v: egp(c.cash) })); if (c.quarter != null) o.push(t('{v} a quarter', { v: egp(c.quarter) }));
           keys(c.facets || {}).forEach(function (f) { var F = (fl.facets || []).filter(function (y) { return y.id === f; })[0]; c.facets[f].forEach(function (v) { var op = F && F.options.filter(function (y) { return y.id === v; })[0]; o.push(op ? t(op.label) : v); }); });
           return (AR ? String.fromCharCode(8207) : '') + o.join(' · ');
@@ -232,7 +237,7 @@
         var grp = function (l, f) { var z = {}; l.forEach(function (x) { var k = f(x); (Array.isArray(k) ? k : [k]).forEach(function (kk) { if (kk) z[kk] = (z[kk] || 0) + x.times; }); }); return keys(z).map(function (k) { return { k: k, n: z[k] }; }).sort(function (p, q) { return q.n - p.n; }); };
         var rows = function (l) { return l.map(function (x) { return { nm: x.k, v: x.n, s: x.n === 1 ? t('search') : t('searches'), pct: x.n / l[0].n }; }); };
         m.title = t('Searches in Find a unit'); m.kind = t('Searches'); m.none = !Q.length; m.big = t('{a} of {b}', { a: tim(none), b: tim(Q) }); m.line = t('searches had no available unit that fits'); m.tiles = [[t('Searches'), tim(Q)], [t('No unit fits'), tim(none)]];
-        var miss = grp(none, lab), allg = grp(Q, lab), ln = grp(Q, function (x) { var l = lineOf(x.line); return l ? t(l.name) : x.line; }), sz = grp(Q, function (x) { var l = lineOf(x.line); return (x.criteria.sizes || []).map(function (s) { var z = l && l.filters && (l.filters.sizes || []).filter(function (y) { return y.id === s; })[0]; return z ? t(z.label) : ''; }); }), who = grp(Q, function (x) { return pn(x.person_id); });
+        var miss = grp(none, lab), allg = grp(Q, lab), ln = grp(Q, function (x) { var l = lineOf(x.line, x.project); return l ? l.name : x.line; }), sz = grp(Q, function (x) { return (x.criteria.sizes || []).map(sizeOf); }), who = grp(Q, function (x) { return pn(x.person_id); });
         m.blocks.push({ h: t('No unit fits'), rows: rows(miss) }, { h: t('Every search'), rows: rows(allg) }, { h: t('By line'), rows: rows(ln) }, { h: t('By size'), rows: rows(sz) }, { h: t('By sales agent'), rows: rows(who) });
         m.answer = t('{a} of {b} searches had no available unit that fits.', { a: tim(none), b: tim(Q) });
         var tb = function (title, l, h) { return { title: title, cols: [{ h: h, w: 50 }, { h: t('Searches'), w: 14, type: 'int' }], rows: l.map(function (x) { return [x.k, x.n]; }) }; };

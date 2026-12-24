@@ -413,7 +413,7 @@
     ref = 'o-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
     q.push({ by: s.id, hold: hold ? 1 : undefined,
       p_client_ref: ref,
-      propose: o.propose && o.company ? String(o.company).trim() : undefined,
+      propose: o.company && (o.propose || !companyId(o.company)) ? String(o.company).trim() : undefined,
       p_company: o.propose ? null : companyId(o.company), p_product: o.product || null, p_channel: o.channel === 'post' ? 'post' : 'pdf',
       p_unit: o.unit || null, p_area: o.area || null, p_value: o.value || null, p_sent_at: new Date().toISOString(),
       /* build 129: what the offer is (js/lineflow.js offerKey). The store joins the sends of one general
@@ -429,6 +429,41 @@
     setQueued(q.slice(-200));
     if (!hold) flushOffers();
     return ref;
+  }
+  /* ROUND 1 (24 Dec 2026): AN OFFER THE STORE REFUSES IS NEVER DROPPED IN SILENCE. Until now a final refusal deleted it from
+     the phone and said nothing, so its sender believed it was counted. It is kept here and shown, with the reason in words,
+     until he has read it. */
+  var REFUSED_KEY = 'mm.offers.refused.v1';
+  function refusedList() { try { var a = JSON.parse(localStorage.getItem(REFUSED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function keepRefused(a) { try { localStorage.setItem(REFUSED_KEY, JSON.stringify(a.slice(-20))); } catch (e) { /* shown now, not kept */ } }
+  function nameOfCompany(id) { var n = ''; (companyList() || []).forEach(function (c) { if (c.id === id) n = c.name; }); return n; }
+  function noteRefused(r, x) {
+    var why = (/MM_[A-Z_]+/.exec(String((x.body && x.body.message) || '')) || [''])[0], a = refusedList();
+    if (a.some(function (o) { return o.ref === r.p_client_ref; })) return;
+    a.push({ ref: r.p_client_ref, by: r.by, to: r.propose || (r.direct && r.direct.name) || nameOfCompany(r.p_company), unit: r.p_unit || (r.p_units || []).map(function (u) { return u.c; }).filter(Boolean).join(', '), at: r.p_sent_at, why: why });
+    keepRefused(a); showRefused(a[a.length - 1]);
+  }
+  /* why, for the Arabic check: t('New company names are closed for you after three wrong spellings. Ask the admin to open them, then send it again.')
+     t('The admin switched this company off. Ask the admin, then send it again.') t('It waited on this phone for more than 12 weeks.')
+     t('The company name is too short or too long. Send it again with the right name.') t('It could not be saved. Send it again, and tell the admin if this comes back.') */
+  var WHY_NOT = { MM_PROPOSE_BLOCKED: 'New company names are closed for you after three wrong spellings. Ask the admin to open them, then send it again.', MM_NO_COMPANY: 'The admin switched this company off. Ask the admin, then send it again.',
+    MM_BAD_DATE: 'It waited on this phone for more than 12 weeks.', MM_NO_NAME: 'The company name is too short or too long. Send it again with the right name.' };
+  function showRefused(one) {
+    var s = current(), t = MM.t || function (k, o) { return k.replace(/\{(\w+)\}/g, function (m, n) { return o && o[n] !== undefined ? o[n] : m; }); };
+    one = one || (s ? refusedList().filter(function (o) { return o.by === s.id; })[0] : null);
+    if (!one || !s || one.by !== s.id || typeof document === 'undefined' || !document.body || document.getElementById('refused1') || /login\.html/.test(location.pathname)) return;
+    var at = '', ar = !!MM.isArabic, box = document.createElement('div'), p = function (tag, css, text) { var n = document.createElement(tag); n.style.cssText = css; n.textContent = text; box.firstChild.appendChild(n); return n; };
+    try { at = new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(one.at)); } catch (e) { /* no time */ }
+    box.id = 'refused1'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'refused1h'); box.dir = ar ? 'rtl' : 'ltr';
+    box.style.cssText = 'position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)';
+    box.innerHTML = '<div style="box-sizing:border-box;width:100%;max-width:360px;display:grid;gap:10px;padding:22px 20px 18px;border-radius:22px;background:#1b1b1c;border:1px solid rgba(255,255,255,.14);color:#fff;font-family:inherit;text-align:start"></div>';
+    p('h3', 'margin:0;font:inherit;font-size:19px;font-weight:700;line-height:1.3;color:#fff;letter-spacing:0;text-transform:none', t('This offer was not counted')).id = 'refused1h';
+    if (one.to) p('p', 'margin:0;font-size:16px;font-weight:600;line-height:1.4;color:#fff;overflow-wrap:anywhere', '\u2068' + one.to + '\u2069');
+    p('p', 'margin:0;font-size:14px;line-height:1.45;color:rgba(255,255,255,.72);overflow-wrap:anywhere', [one.unit, at].filter(Boolean).map(function (x) { return '\u2068' + x + '\u2069'; }).join(' · '));
+    p('p', 'margin:0;font-size:14px;line-height:1.5;color:rgba(255,255,255,.72)', t(WHY_NOT[one.why] || 'It could not be saved. Send it again, and tell the admin if this comes back.'));
+    var ok = p('button', 'all:unset;box-sizing:border-box;cursor:pointer;margin-top:6px;min-height:48px;border-radius:14px;text-align:center;font-size:16px;font-weight:700;background:#A8D957;color:#101010', t('OK')); ok.type = 'button';
+    ok.addEventListener('click', function () { keepRefused(refusedList().filter(function (o) { return o.ref !== one.ref; })); box.parentNode.removeChild(box); showRefused(); });
+    document.body.appendChild(box); try { ok.focus({ preventScroll: true }); } catch (e) { /* no focus */ }
   }
   var flushing = false, tried = {};
   function flushOffers() {
@@ -453,6 +488,7 @@
           /* a store that does not take the units yet answers "no such function" (404): sent without them */
           if (x.status === 404 && body.p_units) { delete body.p_units; return save(); }
           /* saved, or refused for good (the store's own code): either way it does not wait any longer */
+          if (x.status !== 200 && refusedForGood(x)) noteRefused(r, x);
           if (x.status === 200 || refusedForGood(x)) done(r.p_client_ref);
           var h = heard[r.p_client_ref];
           if (x.status === 200 || refusedForGood(x)) delete heard[r.p_client_ref];
@@ -473,7 +509,7 @@
         return call('/rest/v1/rpc/mm_propose_company', { method: 'POST', body: named }).then(function (x) {
           if (withTime && x.status === 404) return propose(false);
           if (x.status === 200 && typeof x.body === 'string') { body.p_company = x.body; return save(); }
-          if (refusedForGood(x)) done(r.p_client_ref);
+          if (refusedForGood(x)) { noteRefused(r, x); done(r.p_client_ref); }
           next(i + 1);
         });
       };
@@ -637,7 +673,7 @@
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { tried = {}; flushOffers(); noteOpened(); } });
     root.addEventListener('online', function () { tried = {}; flushOffers(); });
-    root.addEventListener('pageshow', function () { quiet(flushOffers); });
+    root.addEventListener('pageshow', function () { quiet(flushOffers); quiet(showRefused); });
   }
 
   /* build 139, ONE RULE FOR FINDING A COMPANY BY TYPING, on the Record form (the sales agent's and the

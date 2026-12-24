@@ -635,8 +635,19 @@
      confusing. Maybe just a slide bar that shows notification, then when it clicks there is a pop-up, a glassy
      pop-up, and the admin can swipe and see all the requests needed"). What waits for her, one thing at a time:
      one kind, one colour, one name, one short line. */
+  function noManager() {
+    return teams.map(function (x) { var m = person(x.manager_id); return { x: x, n: m && m.active ? 0 : people.filter(function (p) { return p.active && p.role === 'sales' && p.team_id === x.id; }).length }; }).filter(function (y) { return y.n; })
+      .map(function (y) { return { k: 'block', kind: t('No manager'), title: teamLabel(y.x), line: y.n === 1 ? t('One sales agent reports to nobody') : t('{n} sales agents report to nobody', { n: y.n }), go: function () { openTeam(y.x); } }; });
+  }
+  function nobodyServes() {
+    var by = {}; Object.keys(circle).forEach(function (id) { var c = company(id), l = circle[id]; if (!c || !c.active || c.pending || c.merged_into || l.some(function (x) { var q = person(x); return !!q && q.active && q.role === 'sales'; })) return; l.forEach(function (x) { if (person(x)) by[x] = (by[x] || 0) + 1; }); });
+    return Object.keys(by).map(person).sort(byName).map(function (p) {
+      return { k: 'block', kind: t('No sales agent'), title: by[p.id] === 1 ? t('One company') : t('{n} companies', { n: by[p.id] }), line: t('Only {name} served them', { name: nm(p.name) }) + (p.active ? ' · ' + roleName(p.role) : ' · ' + t('Switched off')),
+        go: function () { handCompanies(p, t('Companies with no sales agent'), t('Hand them over'), function (btn, first, done) { send(btn, first, function () { closeSheet(); again(done); }); }, closeSheet, false); } };
+    });
+  }
   function notes() {
-    return companies.filter(function (c) { return c.pending; }).map(function (c) { var by = person(c.proposed_by); return { k: 'name', kind: t('New name'), title: c.name, line: by ? t('Sent by {name}', { name: nm(by.name) }) : '', go: function () { openPending(c); } }; })
+    return noManager().concat(nobodyServes()).concat(companies.filter(function (c) { return c.pending; }).map(function (c) { var by = person(c.proposed_by); return { k: 'name', kind: t('New name'), title: c.name, line: (by ? t('Sent by {name}', { name: nm(by.name) }) : '') + (near(c.name, c.id) ? ' · ' + t('looks like {name}', { name: nm(near(c.name, c.id).name) }) : ''), go: function () { openPending(c); } }; }))
       .concat(asks.filter(function (a) { return a.status === 'waiting' && company(a.company_id) && person(a.person_id); }).map(function (a) { return { k: 'ask', kind: t('Wants a company'), title: person(a.person_id).name, line: nm(company(a.company_id).name) + ' · ' + t('now with {who}', { who: servedText(a.company_id) }), go: function () { openAsk(a.company_id, a.person_id); } }; }))
       .concat(people.filter(function (p) { return p.active && p.wrong_names >= 3; }).map(function (p) { return { k: 'block', kind: t('Blocked'), title: p.name, line: t('3 wrong company names'), go: function () { openPerson(p.id); } }; }))
       /* build 38: an entry someone undid, with their reason */
@@ -710,6 +721,7 @@
       }).join('') + '</div>' +
       (l.length > 1 ? '<div class="nt-nav"><button type="button" id="ntPrev" aria-label="' + esc(t('Previous')) + '">‹</button><div class="nt-dots" id="ntMarks" aria-hidden="true">' + noteDots(l.length, at) + '</div><button type="button" id="ntNext" aria-label="' + esc(t('Next')) + '">›</button></div>' : ''));
     var box = $('ntDeck'), say = function () {
+      if (!$('ntCount')) return;   /* the pop-up has moved on to the card she opened */
       var i = inFront(box); $('ntCount').textContent = t('{n} of {total}', { n: i + 1, total: l.length }); dotsOn($('ntMarks'), i);
       if ($('ntPrev')) { $('ntPrev').disabled = i === 0; $('ntNext').disabled = i === l.length - 1; }
     };
@@ -953,10 +965,39 @@
         });
       };
       if (!wasOn) return go($('aOnOff'));
+      if (onlyHis(p).length) return handCompanies(p, t('Switch this account off'), t('Switch it off'), function (btn, first, done) {
+        send(btn, first.then(function (r) { return r.status >= 300 ? r : rpc('mm_admin_set_active', { p_person: p.id, p_active: false }); }), function () { closeSheet(); again(t('{name} is switched off.', { name: p.name }) + (done ? ' ' + done : '')); });
+      }, function () { openPerson(p.id); }, true);
       confirmIn(t('Switch this account off'), t('Switch off {name}? This account will not be able to sign in.', { name: nm(p.name) }), t('Switch it off'), true, go, function () { openPerson(p.id); });
     });
   }
 
+  /* ROUND 1 (24 Dec 2026): the companies only this person serves. In Eliwah 1,193 companies hang on one sales agent each;
+     switching one off, or giving him another role, left them with nobody and said nothing. */
+  function onlyHis(p) {
+    return companies.filter(function (c) {
+      var l = circle[c.id] || [];
+      return !c.pending && !c.merged_into && l.indexOf(p.id) !== -1 && !l.some(function (id) { var q = id !== p.id && person(id); return !!q && q.active && q.role === 'sales'; });
+    });
+  }
+  /* who serves them from today: one sales agent, everyone, or later (then they wait on her Home). `next` is what she was doing */
+  function handCompanies(p, title, go, next, back, later) {
+    var his = onlyHis(p), mates = people.filter(function (x) { return x.active && x.role === 'sales' && x.id !== p.id; }).sort(function (a, b) { return (b.team_id === p.team_id) - (a.team_id === p.team_id) || byName(a, b); });
+    showSheet('<div><h3>' + title + '</h3><p class="role">' + nm(p.name) + '</p></div><div class="form"><div class="facts"><div><span>' + t('Served by {name} only', { name: nm(p.name) }) + '</span><b>' + (his.length === 1 ? t('One company') : t('{n} companies', { n: his.length })) + '</b></div></div>' +
+      '<p class="note">' + his.slice(0, 4).map(function (c) { return nm(c.name); }).join(AR ? '، ' : ', ') + (his.length > 4 ? ' …' : '') + '</p>' +
+      '<label class="fld">' + t('Who serves them from today?') + '<select id="aHand"><option value="?" selected disabled>' + t('Choose') + '</option><option value="">' + t('Everyone') + '</option>' +
+        mates.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + (p.team_id && x.team_id === p.team_id ? ' · ' + t('same team') : '') + '</option>'; }).join('') + (later ? '<option value="later">' + t('Decide later') + '</option>' : '') + '</select></label>' +
+      (later ? '<p class="note" id="aHandL" hidden>' + t('They wait on your Home until you choose.') + '</p>' : '') +
+      '<p class="note bad" id="aErr" hidden></p><button class="btn' + (later ? ' adm-danger-solid' : '') + '" type="button" id="aHandGo">' + go + '</button><button class="btn ghost" type="button" id="aHandNo">' + t('Cancel') + '</button></div>');
+    $('aHand').addEventListener('change', function () { $('aErr').hidden = true; if ($('aHandL')) $('aHandL').hidden = this.value !== 'later'; });
+    $('aHandNo').addEventListener('click', back);
+    $('aHandGo').addEventListener('click', function () {
+      var v = $('aHand').value, to = v ? person(v) : null, btn = this, n = his.length;
+      if (v === '?') return bad(t('Choose who serves them.'));
+      if (v === 'later') return next(btn, Promise.resolve({ status: 204 }), '');
+      next(btn, rpc('mm_admin_hand_companies', { p_from: p.id, p_to: v || null }), v ? t('{n} companies now belong to {name}.', { n: n, name: to.name }) : t('{n} companies are now open to everyone.', { n: n }));
+    });
+  }
   function openEdit(p) {
     var role = p.role, self = p.id === session.id;
     showSheet('<div><h3>' + nm(p.name) + '</h3><p class="role">' + t('The sign-in email does not change. What this person sees follows the role chosen here.') + '</p></div><div class="form">' +
@@ -977,6 +1018,10 @@
       var name = $('aName').value.replace(/\s+/g, ' ').trim(), teamId = NO_TEAM[role] ? null : $('aTeam').value || null;
       if (!name) return bad(t('Enter the name.'));
       if (role === 'sales' && !teamId) return bad(t('Choose the team.'));
+      /* Round 1: his companies first, then the new role on the same card */
+      if (p.active && p.role === 'sales' && role !== 'sales' && onlyHis(p).length) return handCompanies(p, t('A new role'), t('Hand them over'), function (btn, first, done) {
+        send(btn, first, function () { again(done).then(function () { var q = person(p.id); if (q) openEdit(q); }); });
+      }, function () { openEdit(p); }, false);
       send($('aSave'), rpc('mm_admin_set_person', { p_person: p.id, p_name: name, p_title: $('aTitle').value.trim(), p_role: role, p_team: teamId }), function () { closeSheet(); again(t('Saved.')); });
     });
   }
@@ -1011,15 +1056,41 @@
      may correct the name first), or it is a listed company spelled differently. The second moves every
      offer onto that company and counts against the agent who sent it: three, and he can no longer send
      to a company that is not on the list. */
+  /* ROUND 1 (24 Dec 2026): the check that ran only on a loaded list (js/namecheck.js) runs on every new name: one a sales agent
+     sent, and one she adds. It says which listed company the name looks like, and never decides. Kept per name and list. */
+  var nearKept = {}, nearOf = null;
+  function near(name, but) {
+    if (nearOf !== companies) { nearOf = companies; nearKept = {}; }
+    var k = String(name).toLowerCase() + '|' + (but || ''), l, r, hit;
+    if (nearKept[k] === undefined) {
+      l = companies.filter(function (x) { return x.id !== but && x.active && !x.pending && !x.merged_into; });
+      r = MM.nameCheck.check([name], l); hit = r.already[0] ? r.already[0].as : r.alike[0] ? r.alike[0].like : null;
+      nearKept[k] = hit === null ? null : l.filter(function (x) { return x.name === hit; })[0] || null;
+    }
+    return nearKept[k];
+  }
+  /* she is told once for each name: the second tap goes on */
+  var told = '';
+  function nearAsk(name, but) {
+    var x = near(name, but), k = name + '|' + (x && x.id);
+    if (!x || told === k) return null;
+    told = k;
+    return t('It looks like {name}, already on the list. If it is a different company, tap again.', { name: x.name });
+  }
   function openPending(c) {
-    var by = person(c.proposed_by), who = by ? by.name : t('the sales agent');
+    var by = person(c.proposed_by), who = by ? by.name : t('the sales agent'), like = near(c.name, c.id);
     var listed = companies.filter(function (x) { return x.active && !x.pending; }), kind = null, into = null;
+    if (like) listed = [like].concat(listed.filter(function (x) { return x !== like; }));
+    told = '';
     /* build 214: two steps. What is it (a new company, or a listed one spelled differently), then the answer. The listed
        company is found by typing, as the Record form finds one (about two thousand are coming). */
     flow(nm(c.name), (by ? t('Sent by {name}', { name: nm(by.name) }) + ' · ' : '') + t('Not on the list yet'), [
-      { label: t('What it is'), q: t('What is this name?'), choose: true,
-        html: choice('data-fl-kind', 'new', t('A new company'), t('It is not on the list. Add it.'), false) + choice('data-fl-kind', 'same', t('A listed company, spelled differently'), t('The offers move onto that company.'), false),
-        pick: function (b) { kind = b.dataset.flKind; }, next: function () { return kind === 'same' ? 2 : 1; } },
+      { label: t('What it is'), q: like ? t('Are these the same company?') : t('What is this name?'), choose: true,
+        html: like ? '<div class="facts near1"><div><span>' + t('Already on the list') + '</span><b>' + nm(like.name) + '</b></div><div><span>' + t('Given to') + '</span><b>' + servedText(like.id) + '</b></div></div>' +
+            choice('data-fl-kind', 'like', t('Yes, the same company'), t('The offers move onto {name}.', { name: nm(like.name) }), false) + choice('data-fl-kind', 'new', t('No, a new company'), t('It is added on its own.'), false) +
+            choice('data-fl-kind', 'same', t('It is another listed company'), t('The offers move onto that company.'), false)
+          : choice('data-fl-kind', 'new', t('A new company'), t('It is not on the list. Add it.'), false) + choice('data-fl-kind', 'same', t('A listed company, spelled differently'), t('The offers move onto that company.'), false),
+        pick: function (b) { kind = b.dataset.flKind; into = kind === 'like' ? like.id : null; intoList(); }, next: function () { return kind === 'new' ? 1 : 2; } },
       { label: t('Decide'), dot: 1, last: true, q: t('Check the name, then add it'),
         html: '<label class="fld">' + t('Company name') + '<input id="aName" type="text" autocomplete="off" value="' + esc(c.name) + '"></label>' +
           /* build 149 (his answer: "Nehal picks each time"): for everyone, or for the sales agent who sent it */
@@ -1042,6 +1113,8 @@
     var approve = function (btn, only) {
       var name = $('aName').value.replace(/\s+/g, ' ').trim();
       if (!name) return bad(t('Enter the name.'));
+      /* a name she corrected may now be the listed one */
+      var ask = name === c.name ? null : nearAsk(name, c.id); if (ask) return bad(ask);
       var rename = name === c.name ? Promise.resolve({ status: 204 }) : rpc('mm_admin_set_company', { p_company: c.id, p_name: name, p_active: false });
       send(btn, rename.then(function (r) { return r.status >= 300 ? r : rpc('mm_admin_approve_company', { p_company: c.id, p_agents: only ? [by.id] : null }); }), function () {
         closeSheet(); again(only ? t('{name} is on the list, given to {who}.', { name: name, who: by.name }) : t('{name} is on the list.', { name: name }));
@@ -1124,9 +1197,10 @@
   }
   /* build 214: a new company in two steps: its name, then who serves it */
   function openNewCompany() {
+    told = '';
     flow(t('Add a company'), '', [
       { label: t('Name'), q: t('What is it called?'), html: '<label class="fld">' + t('Company name') + '<input id="aName" type="text" autocomplete="off"></label>',
-        check: function () { return $('aName').value.trim() ? null : t('Enter the name.'); } },
+        check: function () { var v = $('aName').value.replace(/\s+/g, ' ').trim(); return v ? nearAsk(v) : t('Enter the name.'); } },
       { label: t('Who serves it'), last: true, q: t('Who serves it?'),
         html: choice('data-who', 'all', t('Everyone'), t('It appears at once in every sales agent\'s list of companies.'), true) +
           choice('data-who', 'some', t('Only some sales agents'), t('Only the sales agents you choose, their managers and directors see it.'), false) +

@@ -101,12 +101,12 @@
       });
       return o;
     }
-    function waits(e) { if (e.kind !== 'offer') return false; var p = X.person(e.person_id); return !!p && p.role === 'sales_manager'; }
+    function waits(e) { if (e.kind !== 'offer') return false; var p = X.person(e.person_id); return !!p && /^(sales_manager|director|cco)$/.test(p.role); }
     function listed() { return X.companies().filter(function (c) { return c.active && !c.pending && !c.merged_into; }); }
-    /* every company of Team Pulse's list: those on the list, and one switched off that a row of the twelve weeks stands on */
+    /* every company of Team Pulse's list: those on the list, and one switched off that an entry stands on */
     function pool() {
-      var used = {}, from = back(83);
-      ev.forEach(function (e) { if (e.company_id && e.on_date >= from) used[e.company_id] = 1; });
+      var used = {};
+      ev.forEach(function (e) { if (e.company_id) used[e.company_id] = 1; });
       return X.companies().filter(function (c) { return !c.merged_into && (c.active || used[c.id]); });
     }
     /* each company: its requests in the dates and altogether, the last one, its state ON A DAY (today, unless told): Team

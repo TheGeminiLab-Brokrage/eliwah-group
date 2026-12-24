@@ -100,7 +100,7 @@
       /* a listed key that begins with this one, or this one begins with a listed key */
       if (k.length >= 4) {
         if (starts[k]) hit = starts[k][0];
-        for (l = 4; l < k.length && !hit; l++) if (byKey[k.slice(0, l)] || seen[k.slice(0, l)]) {
+        for (l = k.length - 1; l >= 4 && !hit; l--) if (byKey[k.slice(0, l)] || seen[k.slice(0, l)]) {
           list = starts[k.slice(0, l)] || [];
           for (i = 0; i < list.length; i++) if (list[i].k === k.slice(0, l)) { hit = list[i]; break; }
         }

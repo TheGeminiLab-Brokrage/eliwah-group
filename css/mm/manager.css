@@ -553,7 +553,7 @@ html.is-locked .tab, html.is-locked .fab { opacity: 0; visibility: hidden; trans
    column for each working day, a dot for each one the day asks for), the week's orientations as
    squares against the week's target, and one number each. A square's colour is the door the visit
    knocked on; a green ring is a request that followed. Home carries one line that opens it. */
-.wk-card { --bcw: 78px; --orw: 105px; }
+.wk-card { --bcw: 90px; --orw: 105px; }
 .wk-card h2 { position: relative; }
 .wk-card h2 .why { cursor: help; }
 .wk-card h2 .why-tip { text-align: start; }
@@ -589,7 +589,7 @@ html.is-locked .tab, html.is-locked .fab { opacity: 0; visibility: hidden; trans
 /* the line on Home, at the foot of the day's Broadcasts card */
 .go.wk-go b { font-size: 15px; }
 /* a sales agent's week, opened */
-.wk-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .wk-days > div { display: grid; justify-items: center; gap: 6px; }
 .wk-col { display: grid; gap: 4px; }
 .wk-col i { width: 9px; height: 9px; }
@@ -603,7 +603,7 @@ html.is-locked .tab, html.is-locked .fab { opacity: 0; visibility: hidden; trans
 .wk-vis .val { grid-column: 3; grid-row: 1 / span 2; }
 .wk-vis .sub .ok { color: var(--good); font-weight: 600; }
 /* Arabic figures are set wider: the number keeps its own room beside the dots */
-html[lang="ar"] .wk-card { --bcw: 84px; --orw: 111px; }
+html[lang="ar"] .wk-card { --bcw: 92px; --orw: 111px; }
 html[lang="ar"] .wk-m { grid-template-columns: minmax(0, 1fr) 30px; }
 
 /* ---- MOVEMENT AND THE CHIPS, three things he met (Muhanad, 2026-10-11) ----------------------------
