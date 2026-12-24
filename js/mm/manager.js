@@ -285,6 +285,7 @@
   NOUN.workshop = ['workshop', 'workshops', 'ورشة عمل واحدة', 'ورشتا عمل', 'ورش عمل', 'ورشة عمل'];
   NOUN.day = ['day', 'days', 'يوم واحد', 'يومين', 'أيام', 'يوماً'];
   NOUN.special = ['special request', 'special requests', 'طلب خاص واحد', 'طلبان خاصان', 'طلبات خاصة', 'طلباً خاصاً'];
+  NOUN.unstarted = ['not started', 'not started', 'مندوب واحد لم يبدأ بعد', 'مندوبان لم يبدآ بعد', 'لم يبدأوا بعد', 'لم يبدأوا بعد'];   /* the first month */
   NOUN.entry = ['entry', 'entries', 'إدخال واحد', 'إدخالان', 'إدخالات', 'إدخالاً'];
   /* ELIWAH 13 Dec 2026 */
   NOUN.client = ['direct client', 'direct clients', 'عميل مباشر واحد', 'عميلان مباشران', 'عملاء مباشرين', 'عميلاً مباشراً'];
@@ -882,7 +883,7 @@
       return out.join(' · ');
     }
     function unitText(e) { return nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '') + (e.v ? ' · ' + money(e.v) : ''); }
-    function detail(e) { return (isVisit(e) ? followed(e).text : e.u ? unitText(e) : [e.k === 'meeting' && e.pj && B.projectName ? B.projectName(e.pj) : '', prod(e.p), e.k === 'meeting' && e.on ? t('Online') : '', e.ch ? CH[e.ch] : ''].filter(Boolean).join(' · ')) + (e.ho && !e.wait ? ' · ' + sentBy(e) : ''); }
+    function detail(e) { return (isVisit(e) ? followed(e).text : e.u ? unitText(e) : [e.k === 'meeting' && e.pj && B.projectName && B.projectName(e.pj) ? nm(B.projectName(e.pj)) : '', prod(e.p), e.k === 'meeting' && e.on ? t('Online') : '', e.ch ? CH[e.ch] : ''].filter(Boolean).join(' · ')) + (e.ho && !e.wait ? ' · ' + sentBy(e) : ''); }
     /* build 136: on the manager's page an ENTRY in a feed opens to its own sheet (who entered it, and the
        way to remove it with a reason). An offer is not an entry: it was sent, and it stays as it is. */
     function feed(list, withName) {
@@ -917,14 +918,14 @@
     }
 
     /* ---- the cards ------------------------------------------------------- */
-    function head(heading) {
+    function head(heading, line) {
       if (ADM) return '';
       if (scopeBtn() && heading === t('Your team')) heading = t('Teams');   /* ELIWAH 13 Dec 2026: the CCO */      /* the admin page has its own head; the dates are dates() */
       return '<div class="hd' + (MY ? ' my' : '') + '"><p class="eyebrow">' + nm(WHO.name) + ' · ' + title(WHO.title) + '</p>' + (MY ? '' : swap()) + '<h1>' + heading + '</h1><button class="when" id="when" type="button" aria-expanded="' + menuOpen + '">' + svg('cal') + periodName() + '</button></div>' +
         (menuOpen ? '<div class="menu"><div class="chips">' + PERIODS.map(function (p) { return '<button class="chip" type="button" data-r="' + p[0] + '" aria-pressed="' + (period.key === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
           /* build 190: "Custom dates" opens the glass calendar (openCal); the From / To boxes are gone */
           '</div>' : '') +
-        '<p class="showing">' + (MY ? t(sayDemo(B) ? 'Showing {dates} · your own activity · demo figures' : 'Showing {dates} · your own activity', { dates: '<b>' + rangeText() + '</b>' }) : t(B.demo ? 'Showing {dates} · your team only · demo figures' : scopeBtn() ? 'Showing {dates}' : B.everyTeam ? 'Showing {dates} · every team' : 'Showing {dates} · your team only', { dates: '<b>' + rangeText() + '</b>' })) + '</p>' + scopeBtn();
+        '<p class="showing">' + (line ? line : MY ? t(sayDemo(B) ? 'Showing {dates} · your own activity · demo figures' : 'Showing {dates} · your own activity', { dates: '<b>' + rangeText() + '</b>' }) : t(B.demo ? 'Showing {dates} · your team only · demo figures' : scopeBtn() ? 'Showing {dates}' : B.everyTeam ? 'Showing {dates} · every team' : 'Showing {dates} · your team only', { dates: '<b>' + rangeText() + '</b>' })) + '</p>' + scopeBtn();
     }
     /* ELIWAH 13 Dec 2026 (his word: the CCO sees "all the sales and all the managers' activity ... and of course can
        filter"): above the teams, one button says whose activity the page shows and opens the choice, as the admin's
@@ -1645,7 +1646,7 @@
     }
     function openTeamEntry(e) {
       var rows = [[t('Brokerage company'), nm(cname38(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]], at, act;
-      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
+      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), nm(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : e.k === 'offer' ? t('Price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1655,6 +1656,7 @@
       if (e.k === 'reservation') rows.push([t('Today'), fateOf(e)]);
       if (e.k === 'cancel') rows.push([t('Reason'), WHYL[e.why] || esc(e.why || '')]);
       rows = rows.concat(meetFacts(e));                                   /* build 145 */
+      if (!ADM && !B.answer && e.k === 'offer' && e.c !== null && e.c !== undefined && !e.wait) rows.push([t('What came of it?'), cameText(e)]);
       if (e.by !== undefined && TEAM[e.by]) {
         at = e.at && agoOf(e.at.day) !== null ? ' · <bdi>' + fmt(agoOf(e.at.day)) + ' ' + hhmm(e.at.min) + '</bdi>' : '';
         rows.push([t('Entered by'), nm(TEAM[e.by].name) + at]);
@@ -1662,8 +1664,8 @@
       if (!B.removeWhy) act = '';
       else if (e.k === 'contract') act = '<p class="note">' + t('Only the admin can remove a contract. If this one is wrong, tell the admin what to change.') + '</p>';
       else if (e.k === 'reservation' && e.end) act = '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
-      else act = undoForm38(e, t('A reason is required. To correct an entry, undo it, then record it again with the plus. The admin is told, and can bring it back.'));
-      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + corrBox(e) +
+      else act = undoForm38(e, t('A reason is required. To correct an entry, undo it, then record it again with the plus. The admin is told, and can bring it back.')).replace('class="btn"', e.k === 'offer' ? 'class="btn ghost"' : 'class="btn"');
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + (ADM ? '' : cameBox(e) + noteBox(e)) + corrBox(e) +
         '<div class="form">' + act + (e.c === null || e.c === undefined ? '' : '<button class="btn ghost" type="button" data-c="' + e.c + '">' + t('Open the company’s page') + '</button>') + '</div>');
     }
     /* ELIWAH BUILD 38 (Muhanad, 21 Dec 2026; Main Marks 239): one form for everyone who may undo an entry, with a reason. The store keeps the
@@ -1784,17 +1786,23 @@
     /* ROUND 1 (24 Dec 2026): FROM A SENT OFFER TO WHAT CAME OF IT. The offer knows the company and the unit, so the agent says
        only what happened, and the form opens filled in. Once a meeting or a reservation with that company follows, it says so. */
     function cameOf(e) {
-      return events.filter(function (x) { return x.c === e.c && /^(meeting|reservation|contract)$/.test(x.k) && x.d <= e.d; }).sort(function (a, b) { return b.d - a.d || a.t - b.t; });   /* by the day: the store gives a meeting recorded later the time 12:00 */
+      /* the first month: on the manager's page, of the sales agent the offer belongs to, so both read the same answer; the company's own rows, sorted once (refresh) */
+      return ((book[e.c] && book[e.c].ev) || events).filter(function (x) { return x.c === e.c && /^(meeting|reservation|contract)$/.test(x.k) && x.d <= e.d && (MY || x.m === e.m || x.m2 === e.m); }).sort(function (a, b) { return b.d - a.d || a.t - b.t; });   /* by the day: the store gives a meeting recorded later the time 12:00 */
     }
     function cameBox(e) {
-      if (e.k !== 'offer' || e.c === null || e.c === undefined || !B.add || (B.pickable && !B.pickable(e.c))) return '';
-      var got = cameOf(e), deal = got.some(function (x) { return x.k !== 'meeting'; }), b = function (k, label, second) { return '<button class="btn' + (second ? ' ghost' : '') + '" type="button" data-came="' + k + '" data-of="' + esc(e.id) + '">' + label + '</button>'; };
+      if (e.k !== 'offer' || e.c === null || e.c === undefined || e.wait || !(MY || (B.answer && e.m < OWN))) return '';
+      var rec = !!B.add && !(B.pickable && !B.pickable(e.c)), got = cameOf(e), ans = !!B.answer && !got.length, on = ans && e.came === 'talking' && e.cameD < ASK_AGAIN, last = followedUp(e);
+      if (!rec && !ans && !got.length) return '';
+      var two = !ans ? '' : (on ? '' : ansBtn(e, 'talking')) + (e.came === 'nothing' ? '' : ansBtn(e, 'nothing')), deal = got.some(function (x) { return x.k !== 'meeting'; }), b = function (k, label, second) { return '<button class="btn' + (second ? ' ghost' : '') + '" type="button" data-came="' + k + '" data-of="' + esc(e.id) + '">' + label + '</button>'; };
       return '<p class="sec">' + t('What came of it?') + '</p><div class="form">' + (got.length ? '<div class="facts">' + got.slice(0, 3).map(function (x) { return '<div><span>' + KIND[x.k] + '</span><b>' + (x.u ? nm(x.u) + ' · ' : '') + fmt(x.d) + '</b></div>'; }).join('') + '</div>' : '') +
-        (got.length ? '' : b('meeting', t('They came to a meeting'))) + (deal ? '' : b('reservation', t('They reserved it'), true)) + '</div>';
+        (ans && e.came ? '<div class="facts"><div><span>' + CAME[e.came] + '</span><b>' + fmt(e.cameD) + '</b></div></div>' : '') +
+        (got.length || !rec ? '' : b('meeting', t('They came to a meeting'))) + (deal || !rec ? '' : b('reservation', t('They reserved it'), true)) + (two ? '<div class="fm-two">' + two + '</div>' : '') + '</div>' +
+        (!ans ? '' : '<p class="note bad" id="fmErr" hidden></p><p class="note">' + (e.came !== 'nothing' && last !== null && last < ASK_AGAIN ? t('The question comes back on {date}.', { date: fmt(last - ASK_AGAIN) }) : t('“Still talking” asks again in 7 days.')) + '</p>');
     }
     function recordFrom(id, k) {
       var e = events.filter(function (x) { return x.id === id; })[0], s, has; if (!e) return;
-      myRec.kind = k; myRec.company = e.c; openMyRecord();
+      if (MY) { myRec.kind = k; myRec.company = e.c; openMyRecord(); }
+      else { recKind = k; openRecord(); if ($('rM')) $('rM').value = String(e.m); pickChoose(e.c); }
       if (k === 'meeting' && $('rJ') && e.pj) { $('rJ').value = e.pj; $('rJ').dispatchEvent(new Event('change', { bubbles: true })); }
       s = $('rP'); has = s && [].some.call(s.options, function (o) { return o.value === e.p; });
       if (k === 'meeting' && has) s.value = e.p;
@@ -1804,7 +1812,7 @@
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
       if (!MY) return openTeamEntry(e);
       var rows = [[t('Brokerage company'), nm(cname38(e))], [t('Date'), fmt(e.d) + ' ' + B.dateOf(e.d).getFullYear()]];
-      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), esc(B.projectName(e.pj))]);
+      if (e.pj && B.projectName && B.projectName(e.pj)) rows.push([t('Project'), nm(B.projectName(e.pj))]);
       if (e.u) rows.push([t('Unit'), nm(prod(e.p) + ' ' + e.u) + (e.area ? ' · ' + t('{n} m²', { n: e.area }) : '')]); else if (e.p) rows.push([t('Unit type'), prod(e.p)]);
       if (e.v) rows.push([e.k === 'contract' ? t('Contract price') : e.k === 'offer' ? t('Price') : t('Reservation price'), t('EGP {n}', { n: Math.round(e.v).toLocaleString('en-US') })]);
       if (e.k === 'contract') rows.push(planRow(e));                     /* build 141: the plan it was signed on */
@@ -1812,7 +1820,7 @@
       if (isVisit(e)) rows.push([t('What followed'), followed(e).text]);
       if (e.k === 'reservation') rows.push([t('Today'), fateOf(e)]);
       rows = rows.concat(meetFacts(e));                                   /* build 145 */
-      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + cameBox(e) + corrBox(e) + myUndo38(e));
+      showSheet('<div><h3>' + KIND[kindOf(e)] + '</h3><p class="role">' + nm(cname38(e)) + ' · ' + fmt(e.d) + '</p></div><div class="facts">' + rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' + cameBox(e) + noteBox(e) + corrBox(e) + myUndo38(e));
     }
     function removeEntry(id) {
       var e = events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
@@ -2453,7 +2461,190 @@
         '<button class="go" type="button" data-go="effective"><span>' + t('Effective companies') + '<small>' + t('brought a meeting') + '</small></span><b>' + eff + '</b></button>' +
         '<button class="go" type="button" data-go="added"><span>' + t('Companies you added') + '<small>' + t('sent to the admin from an offer') + '</small></span><b>' + A.added.length + '</b></button></section>';
     }
-    function my186() { return head186() + card186Sales() + card186Curve() + card186Reach() + card186Ring() + card186Path() + cardDirect() + cardEntered(); }
+    function my186() { return head186() + card186Sales() + card186Curve() + card186Reach() + card186Ring() + fmWants() + card186Path() + cardDirect() + cardEntered(); }
+
+    /* ---- THE FIRST MONTH (Muhanad, 24 Dec 2026, on the picture he was shown: "yes build the first month start page in both
+       apps"). A team that has just started has no time before to compare with. For its first thirty days (CONFIG.firstMonth) its
+       Home for today answers four things instead: who sent today, by name, those who need the manager first; which companies
+       nobody has contacted; which offers still wait for an answer. Any other dates chosen open the usual Home, and after the
+       thirty days it is back by itself. Those above the managers see their teams first, then one of them.
+         started      a sales agent has sent an offer himself. One his manager sent for him is not his sending.
+         contacted    an offer sent to the company by name, a visit or a meeting. Never a broadcast.
+         no result    a special request from the third day on, with no meeting, reservation or contract of its sales agent with
+                      that company since, and no answer. "Still talking" asks again after seven days. */
+    var ASK_FROM = 3, ASK_AGAIN = 7, CAME = { talking: t('Still talking'), nothing: t('Nothing came of it') };
+    var fmL = { who: 'all', q: '' }, fmFrom = null, fmRest = [];
+    function fmRows() {
+      var ok = function (e) { return !e.wait && !e.ho && e.m >= 0 && e.m < OWN; };
+      return events.filter(function (e) { return e.k === 'offer' && ok(e); }).concat((B.directs || []).filter(ok));
+    }
+    function firstMonth() {
+      var F = typeof CONFIG !== 'undefined' ? CONFIG.firstMonth : null, first, live, age, i;
+      if (!F || MY || ADM || !B.live || !OWN || B.leads === 0) return null;
+      first = fmRows().reduce(function (m, e) { return Math.max(m, e.d); }, -1);
+      for (i = 0; i < OWN; i++) if (B.early(i)) first = Math.max(first, B.first || 0);
+      if (first < 0) return { first: null, day: 0, of: F.days };
+      live = B.fromIso(F.live); age = live ? Math.min(first, Math.max(0, B.agoOf(live))) : first;
+      return age < F.days ? { first: first, day: age + 1, of: F.days } : null;
+    }
+    function startOn() { return !MY && !ADM && period.from === 0 && period.to === 0 && period.key !== 'week' && !!firstMonth(); }
+    /* each sales agent today, those who need the manager first */
+    function fmPeople() {
+      var by = {};
+      fmRows().forEach(function (e) { (by[e.m] || (by[e.m] = [])).push(e); });
+      return TEAM.slice(0, OWN).map(function (p, i) {
+        var l = by[i] || [], now = l.filter(function (e) { return e.d === 0; }), n = function (ok) { return now.filter(ok).length; };
+        var o = { id: i, name: p.name, team: B.teamOf(i), got: now.length > 0, b: n(function (e) { return kindOf(e) === 'broadcast'; }), r: n(function (e) { return kindOf(e) === 'special'; }), c: n(function (e) { return e.k === 'direct'; }),
+          last: l.reduce(function (m, e) { return m === null ? e.d : Math.min(m, e.d); }, null), begun: l.length > 0 || B.early(i), opened: B.hasOpened(i) };
+        o.rank = o.got ? 3 : o.begun ? 2 : o.opened === false ? 0 : 1;
+        return o;
+      }).sort(function (a, b) { return a.rank - b.rank || (a.rank === 2 ? (b.last === null ? 1e6 : b.last) - (a.last === null ? 1e6 : a.last) : a.b - b.b || a.r - b.r) || a.name.localeCompare(b.name); });
+    }
+    function fmCount(P) { return { got: P.filter(function (p) { return p.got; }).length, wait: P.filter(function (p) { return !p.got && p.begun; }).length, off: P.filter(function (p) { return !p.got && !p.begun; }).length }; }
+    function fmTop(P, M) {
+      var n = fmCount(P), N = P.length, days = '', last, d, who, list = [];
+      var segs = [{ k: 'got', n: n.got, label: t('Sent today') }, { k: 'wait', n: n.wait, label: t('Nothing yet today') }, { k: 'off', n: n.off, label: t('Not started') }];
+      if (M.first) {
+        last = Math.min(M.first, 29); who = {};
+        fmRows().forEach(function (e) { if (e.d <= last) (who[e.d] || (who[e.d] = {}))[e.m] = 1; });
+        for (d = last; d >= 0; d--) list.push(Object.keys(who[d] || {}).length);
+        days = '<div class="fm-days"><p><span>' + t('Sales agents who sent, day by day') + '</span><span>' + t('Yesterday') + ' <b>' + list[list.length - 2] + '</b></span></p><div class="fm-bars" aria-hidden="true">' +
+          list.map(function (x, i) { return '<i' + (i === list.length - 1 ? ' class="now"' : '') + ' style="height:' + (x / N * 100).toFixed(0) + '%"></i>'; }).join('') + '</div><p class="ax"><span>' + fmt(last) + '</span><span>' + t('Today') + '</span></p></div>';
+      }
+      return '<section class="card fm-top"><h2>' + (B.monthTeams ? t('Sales agents') : t('Your team')) + ' <em>' + t('Today') + ' · ' + count(N, 'salesperson') + '</em></h2>' + gauge(segs, n.got, t('of {n} sent today', { n: N })) + days + '</section>';
+    }
+    function fmDots(n, on) { var s = '', i; for (i = 0; i < n; i++) s += '<i' + (i < on ? ' class="on"' : '') + '></i>'; return '<span class="dots" aria-hidden="true">' + s + '</span>'; }
+    function fmGoal() { var g = Number(((typeof CONFIG !== 'undefined' && CONFIG.salesDay) || {}).broadcasts) || 0; return g > 0 && g <= 6 ? g : 0; }
+    function fmAgent(p) {
+      var goal = fmGoal(), sub = p.rank === 0 ? t('Has not opened the app') : p.rank === 1 ? (p.opened ? t('Opened the app, no offer yet') : t('No offers yet'))
+        : p.rank === 2 ? (p.last === null ? t('No offer in the last 12 weeks') : p.last === 1 ? t('Last offer yesterday') : t('Last offer {date}', { date: fmt(p.last) }))
+        : [p.r || !p.c ? (p.r ? count(p.r, 'special') : t('No special request today')) : '', p.c ? count(p.c, 'client') : ''].filter(Boolean).join(' · ');
+      return '<button class="row fm-r" type="button" data-m="' + p.id + '"><span class="nm">' + nm(p.name) + '</span><span class="sub' + (p.rank < 3 ? ' hot' + (p.rank === 2 ? ' q' : '') : '') + '">' + sub + '</span>' +
+        (p.begun ? '<span class="r">' + (goal ? fmDots(goal, p.b) : '') + '<b' + (p.b ? '' : ' class="z"') + ' aria-label="' + esc(count(p.b, 'broadcast')) + '">' + p.b + '</b></span>' : '') + '</button>';
+    }
+    function fmAgents(P) {
+      var goal = fmGoal(), tip = t('The daily target is at least {b} offers sent as a general broadcast to your broker groups. An offer sent again to more chats still counts as one.', { b: goal });
+      return '<section class="card duty-card"><h2>' + t('Who sent today') + (goal ? ' <em><button class="why" type="button" aria-expanded="false">' + t('{x} each', { x: count(goal, 'broadcast') }) + '</button><span class="why-tip" role="note">' + esc(tip) + '</span></em>' : '') + '</h2>' +
+        '<div class="rows' + (P.length > 10 ? ' inbox" tabindex="0" role="region" aria-label="' + esc(t('Who sent today')) : '') + '">' + P.map(fmAgent).join('') + '</div>' + weekLine() + '</section>';
+    }
+    /* one dot a sales agent; the team that needs help first (a test team last) */
+    function fmTeams(P) {
+      var L = B.monthTeams.map(function (x) { var l = P.filter(function (p) { return p.team === x.id; }), n = fmCount(l); n.x = x; n.N = l.length; n.test = /test/i.test(x.name) ? 1 : 0; return n; })
+        .sort(function (a, b) { return a.test - b.test || a.got / a.N - b.got / b.N || b.off - a.off || a.x.name.localeCompare(b.x.name); });
+      return '<section class="card"><h2>' + t('Your teams') + ' <em>' + t('One dot is one sales agent') + '</em></h2><div class="rows">' + L.map(function (n) {
+        var dots = '', i; for (i = 0; i < n.N; i++) dots += '<i class="s-' + (i < n.got ? 'got' : i < n.got + n.wait ? 'wait' : 'off') + '"></i>';
+        return '<button class="row fm-r fm-t" type="button" data-fmteam="' + esc(n.x.id) + '"><span class="nm">' + nm(n.x.name) + '</span><b class="tn' + (n.got ? '' : ' z') + '">' + t('{a} of {b}', { a: n.got, b: n.N }) + '</b><span class="sub">' + (n.off ? count(n.off, 'unstarted') : t('Everyone has started')) + '</span><span class="dots" aria-hidden="true">' + dots + '</span></button>';
+      }).join('') + '</div></section>';
+    }
+    /* the first day a company was contacted, in days ago; 1e6 = before the entries on this page; null = never */
+    function contactOf(c) {
+      if (c.past && (c.past.n || c.past.step || c.past.visit !== null)) return 1e6;
+      return c.ev.reduce(function (m, e) { return /^(offer|orientation|workshop|meeting|reservation|contract)$/.test(e.k) && (m === null || e.d > m) ? e.d : m; }, null);
+    }
+    function fmPool() {
+      var o = { got: 0, week: 0, first: null, left: [] };
+      book.forEach(function (c) {
+        var d = contactOf(c);
+        if (d !== null) { o.got++; if (d <= WEEK0) o.week++; if (d < 1e6 && (o.first === null || d > o.first)) o.first = d; }
+        else if (B.inPool(c.id)) o.left.push(c);
+      });
+      o.all = o.got + o.left.length;
+      return o;
+    }
+    function fmBig(n) { return MM.iso(Math.round(n).toLocaleString('en-US')); }
+    function fmCompanies(M) {
+      var o = fmPool(), since = Math.max(o.first === null ? 0 : o.first, M.first || 0);
+      if (!o.all) return '';
+      return '<section class="card"><h2>' + t('Companies contacted') + (o.got ? ' <em>' + t('since {date}', { date: fmt(since) }) + '</em>' : '') + '</h2><div class="fm-co"><b>' + fmBig(o.got) + '</b><span>' + t('of {x}', { x: o.all === 1 || o.all === 2 ? count(o.all, 'company') : AR ? fmBig(o.all) + ' ' + NOUN.company[o.all % 100 >= 3 && o.all % 100 <= 10 ? 4 : 5] : fmBig(o.all) + ' ' + NOUN.company[1] }) +
+        (o.week && since > WEEK0 ? ' · ' + t('{n} new this week', { n: fmBig(o.week) }) : '') + '</span></div><div class="fm-meter" aria-hidden="true"><i style="width:' + Math.max(o.got ? 1.5 : 0, o.got / o.all * 100).toFixed(1) + '%"></i></div>' +
+        (o.left.length ? '<button class="go" type="button" data-fmlist="1"><span>' + t('Not contacted yet') + '</span><b>' + fmBig(o.left.length) + '</b></button>' : '') + '</section>';
+    }
+    /* the companies nobody has contacted. Where companies are given to sales agents, each says whose it is and the chips choose
+       (one above the managers chooses a team). A long list is drawn a part at a time, in its own window. */
+    function openFmList() {
+      var o = fmPool(), key = function (m) { return B.monthTeams ? B.teamOf(m) : m; }, by = {}, given = 0, names;
+      fmRest = o.left.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      fmRest.forEach(function (c) { var s = B.servers(c.id), had = {}; if (s.length) given++; s.forEach(function (m) { var k = key(m); if (!had[k]) { had[k] = 1; by[k] = (by[k] || 0) + 1; } }); });
+      names = given * 2 < fmRest.length ? [] : B.monthTeams ? B.monthTeams.map(function (x) { return [x.id, x.name]; }) : TEAM.slice(0, OWN).map(function (p, i) { return [String(i), p.name]; });
+      names = names.filter(function (x) { return by[x[0]]; });
+      fmL = { who: 'all', q: '' };
+      showSheet('<div><h3>' + t('Not contacted yet') + '</h3><p class="role">' + t('{a} of {b} companies.', { a: fmBig(fmRest.length), b: fmBig(o.all) }) + ' ' + t('Contacted = an offer sent to it by name, a visit or a meeting. A broadcast does not count.') + '</p></div>' +
+        '<input class="search" id="fmQ" type="search" autocomplete="off" placeholder="' + esc(t('Search a company')) + '" aria-label="' + esc(t('Search a company')) + '">' +
+        (names.length > 1 ? '<div class="chips slide">' + [['all', t('All'), fmRest.length]].concat(names.map(function (x) { return [x[0], x[1], by[x[0]]]; })).map(function (x) { return '<button class="chip" type="button" data-fmwho="' + esc(x[0]) + '" aria-pressed="' + (x[0] === 'all') + '">' + nm(x[1]) + ' ' + x[2] + '</button>'; }).join('') + '</div>' : '') +
+        '<div id="fmBox"></div>');
+      fmListDraw();
+    }
+    function fmListDraw() {
+      var box = $('fmBox'), list = fmRest, found, keep, win; if (!box) return;
+      if (fmL.who !== 'all') list = list.filter(function (c) { return B.servers(c.id).some(function (m) { return String(B.monthTeams ? B.teamOf(m) : m) === fmL.who; }); });
+      found = MM.nameFind(list, fmL.q, function (c) { return c.name; });
+      if (found) { keep = {}; found.forEach(function (x) { keep[x.item.id] = 1; }); list = list.filter(function (c) { return keep[c.id]; }); }
+      var row = function (c) { var s = B.servers(c.id); return '<button class="row fm-r" type="button" data-c="' + c.id + '"><span class="nm">' + nm(c.name) + '</span>' + (s.length ? '<span class="sub">' + s.map(function (m) { return nm(TEAM[m].name); }).join(AR ? '، ' : ', ') + '</span>' : '') + '</button>'; };
+      box.innerHTML = list.length ? '<div class="rows inbox" tabindex="0" role="region" aria-label="' + esc(t('Not contacted yet')) + '">' + list.slice(0, 60).map(row).join('') + '</div>' : '<p class="note">' + t('No company matches.') + '</p>';
+      win = box.firstChild;
+      win.addEventListener('scroll', function () { var from = win.children.length; if (from < list.length && win.scrollTop + win.clientHeight > win.scrollHeight - 240) win.insertAdjacentHTML('beforeend', list.slice(from, from + 60).map(row).join('')); });
+    }
+    /* ---- the offers with no result yet ---- */
+    function fmWaits(e) {
+      return e.k === 'offer' && e.c !== null && e.c !== undefined && !e.wait && (MY ? e.m === ME : e.m < OWN) && e.d >= ASK_FROM && e.came !== 'nothing' && !(followedUp(e) !== null && followedUp(e) < ASK_AGAIN) && !cameOf(e).length;
+    }
+    function wantsOf(team) { return events.filter(function (e) { return fmWaits(e) && (!team || B.teamOf(e.m) === team); }).sort(function (a, b) { return b.d - a.d || a.t - b.t; }); }
+    function agoText(n) { return t('{n} ago', { n: count(n, 'day') }); }
+    function wantRow(from) {
+      return function (e) {
+        return '<button class="row fm-r" type="button" data-e="' + esc(e.id) + '"' + (from === undefined ? '' : ' data-fw="' + esc(from) + '"') + '><span class="nm">' + nm(book[e.c].name) + '</span><span class="sub">' + [e.u ? nm(prod(e.p) + ' ' + e.u) : prod(e.p), MY ? '' : nm(TEAM[e.m].name)].filter(Boolean).join(' · ') + '</span><span class="r"><span class="age">' + agoText(e.d) + '</span></span></button>';
+      };
+    }
+    function fmWants() {
+      if (MY && !B.answer) return '';
+      var l = wantsOf(), rows; if (!l.length) return '';
+      if (B.monthTeams && !MY) {
+        rows = B.monthTeams.map(function (x) { return { x: x, l: l.filter(function (e) { return B.teamOf(e.m) === x.id; }) }; }).filter(function (r) { return r.l.length; }).sort(function (a, b) { return b.l.length - a.l.length || b.l[0].d - a.l[0].d; })
+          .map(function (r) { return '<button class="row fm-r" type="button" data-fmwants="' + esc(r.x.id) + '"><span class="nm">' + t('{name}’s team', { name: nm(r.x.name) }) + '</span><span class="sub">' + t('Oldest {n} ago', { n: count(r.l[0].d, 'day') }) + '</span><span class="r"><b>' + r.l.length + '</b></span></button>'; }).join('');
+      } else rows = l.slice(0, 3).map(wantRow()).join('');
+      return '<section class="card" id="fmWants"><h2>' + t('Special requests with no result yet') + '</h2><div class="rows">' + rows + '</div>' + (l.length > 3 && !(B.monthTeams && !MY) ? '<button class="go" type="button" data-fmwants=""><span>' + t('See all') + '</span><b>' + l.length + '</b></button>' : '') + '</section>';
+    }
+    function openWants(team) {
+      var l = wantsOf(team);
+      showSheet('<div><h3>' + t('Special requests with no result yet') + '</h3><p class="role">' + count(l.length, 'special') + ' · ' + t('oldest first') + '</p></div><div class="rows">' + l.map(wantRow(team || '')).join('') + '</div>');
+    }
+    function cameText(e) { var g = cameOf(e)[0]; return g ? KIND[g.k] + ' · ' + fmt(g.d) : e.came ? CAME[e.came] + ' · ' + fmt(e.cameD) : t('No answer yet'); }
+    /* how many days ago the sales agent last followed it up: said "Still talking", or wrote a comment; null = never */
+    function followedUp(e) { var d = e.came === 'talking' ? [e.cameD] : []; (e.notes || []).forEach(function (x) { d.push(x.d); }); return d.length ? Math.min.apply(null, d) : null; }
+    /* THE COMMENT (Muhanad, 24 Dec 2026: "sometimes the answer is vague, so we can have maybe a comment section that can be filled by
+       the sales agent in the developer company"). On a special request only: a general broadcast is the normal work of every day
+       and nobody is asked about it (his word the same day). The request's own sales agent writes; his leaders read. */
+    function noteBox(e) {
+      var write = MY && !!B.answer && e.m === ME, l = (e.notes || []).slice().reverse();
+      if (e.k !== 'offer' || e.c === null || e.c === undefined || e.wait || (!write && !l.length)) return '';
+      return '<p class="sec">' + (write ? t('Comment') : t('Comments by the sales agent')) + '</p>' + (l.length ? '<div class="fm-notes">' + l.map(function (x) { return '<p><b>' + fmt(x.d) + '</b><span dir="auto">' + esc(x.t) + '</span></p>'; }).join('') + '</div>' : '') +
+        (write ? '<div class="form"><div class="fld"><textarea id="fmNote" rows="2" maxlength="300" dir="auto" aria-label="' + esc(t('Comment')) + '" placeholder="' + esc(t('What did the company say?')) + '"></textarea></div><button class="btn ghost" type="button" data-ans="" data-of="' + esc(e.id) + '">' + t('Save the comment') + '</button><p class="note bad" id="fmErr2" hidden></p><p class="note">' + t('Your manager reads it here.') + '</p></div>' : '');
+    }
+    function typedNote() { var n = $('fmNote'); return n ? n.value.replace(/\s+/g, ' ').trim() : ''; }
+    function ansBtn(e, word) { return '<button class="btn ghost" type="button" data-ans="' + word + '" data-of="' + esc(e.id) + '">' + CAME[word] + '</button>'; }
+    /* said, saved, and back to the list he came from while anything is left on it */
+    function answerOffer(b) {
+      var all = document.querySelectorAll('#sheet [data-ans],#sheet [data-came]'), word = b.dataset.ans || null, note = typedNote(), came = b.dataset.came, lock = function (v) { [].forEach.call(all, function (x) { x.disabled = v; }); b.classList.toggle('busy', v); };
+      if (b.disabled || !B.answer) return;
+      if (!word && !note) { if ($('fmErr2')) { $('fmErr2').hidden = false; $('fmErr2').textContent = t('Write the comment first.'); } return; }
+      lock(true);
+      B.answer(b.dataset.of, word, note).then(function () {
+        load(); refresh(); compute(); draw(true);
+        if (came) { recordFrom(b.dataset.of, came); return; }
+        if (fmFrom !== null && wantsOf(fmFrom).length) openWants(fmFrom); else closeSheet();
+        toast(!word ? t('Comment saved.') : word === 'talking' ? t('Saved: still talking. The question comes back in 7 days.') : t('Saved: nothing came of it.'));
+      }, function (x) {
+        var m = String((x && x.message) || ''), n = (!word && $('fmErr2')) || $('fmErr') || $('fmErr2'); lock(false);
+        if (n) { n.hidden = false; n.textContent = m === 'offline' ? t('No connection. This was not saved. Try again when you are online.') : m === 'MM_NO_SUCH_ENTRY' ? t('This entry is no longer there. Open the page again.') : m === 'MM_NOT_SIGNED_IN' ? t('You are signed out. Sign in again.') : t('This could not be saved. Try again.'); }
+      });
+    }
+    function fmScope() { return chosenTeam() ? nm(chosenTeam().name) : B.everyTeam ? t('every team') : t('your team only'); }
+    function fmTeamTap(id) { setScope(id); }     /* a team: its own page, as "Whose activity?" opens it */
+    function startPage() {
+      var M = firstMonth(), P = fmPeople(), many = !!B.monthTeams;
+      return head(many ? t('Your teams') : t('Your team'), '<b>' + (M.day ? t('First month · day {a} of {b}', { a: M.day, b: M.of }) : t('First month')) + '</b> · ' + (M.day ? fmScope() : t('it starts with the first offer'))) +
+        fmTop(P, M) + (many ? fmTeams(P) : fmAgents(P)) + cardSent() + fmCompanies(M) + fmWants();
+    }
 
     var SCREENS = {
       /* a salesperson's one page of figures: sales, the six tiles, his companies, what he entered */
@@ -2461,6 +2652,7 @@
       my: function () { return my186(); },
       /* SHORT ON PURPOSE: the gauge first, the tiles (six on a day since build 139, see tiles()), two short lists. Everything else is one tap away. */
       home: function () {
+        if (startOn()) return startPage();
         return A.single ? head(t('Your team')) + noTeam() + cardHeroDay() + cardSent() + tiles() + cardDuty() + cardTeamShort()
                         : head(t('Your companies')) + noTeam() + cardHeroBook() + cardSent() + tiles() + cardMovement() + cardDeck() + (ADM ? cardIdle() : '') + cardTeamShort();
       },
@@ -3581,10 +3773,16 @@
       else if (hit('data-sent')) openSent();
       else if (hit('data-pc')) pickChoose(+hit('data-pc').dataset.pc);
       else if (hit('data-rm')) removeEntry(hit('data-rm').dataset.rm);
+      else if (hit('data-came') && typedNote() && B.answer) answerOffer(hit('data-came'));
       else if (hit('data-came')) recordFrom(hit('data-came').dataset.of, hit('data-came').dataset.came);
       else if (hit('data-rec')) { myRec.company = +hit('data-rec').dataset.rec; openMyRecord(); }
       else if (hit('data-corr')) { closeGlass(); openCorr(hit('data-corr').dataset.corr); }
-      else if (hit('data-e')) { closeGlass(); openEntry(hit('data-e').dataset.e); }
+      else if (hit('data-ans')) answerOffer(hit('data-ans'));
+      else if (hit('data-fmlist')) openFmList();
+      else if (hit('data-fmwho')) { fmL.who = hit('data-fmwho').dataset.fmwho; [].forEach.call(hit('data-fmwho').parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x.dataset.fmwho === fmL.who)); }); fmListDraw(); }
+      else if (hit('data-fmteam')) fmTeamTap(hit('data-fmteam').dataset.fmteam);
+      else if (hit('data-fmwants')) openWants(hit('data-fmwants').dataset.fmwants);
+      else if (hit('data-e')) { closeGlass(); fmFrom = hit('data-e').dataset.fw === undefined ? null : hit('data-e').dataset.fw; openEntry(hit('data-e').dataset.e); }
       else if (e.target.closest('#wipe')) { B.reset(); location.reload(); }
       else if (l) { if (l.dataset.lang !== MM.lang) MM.setLang(l.dataset.lang); }
       else if (d) download(d.dataset.dl, d.dataset.as || 'pdf', d);
@@ -3620,6 +3818,7 @@
       period.from = Math.max(a, b); period.to = Math.min(a, b);
       compute(); draw(true);
     });
+    $('sheet').addEventListener('input', function (e) { if (e.target.id === 'fmQ') { fmL.q = e.target.value; fmListDraw(); } if (e.target.id === 'fmNote' && $('fmErr2')) $('fmErr2').hidden = true; });
     $('scr').addEventListener('input', function (e) { if (e.target.id === 'q') { look.query = e.target.value; $('clist').innerHTML = companyList(); listInit(); } });
     window.addEventListener('resize', listFit);
     window.addEventListener('resize', deckFit);

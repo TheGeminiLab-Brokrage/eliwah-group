@@ -1290,3 +1290,33 @@ body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }
 .pg230[aria-pressed="true"] i::after { content: '✓'; color: #000; font-size: 12px; font-weight: 800; line-height: 1; }
 .pg230[aria-pressed="false"] { color: var(--mut); }
 .pg230:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* ---- THE FIRST MONTH (24 Dec 2026): a team's Home for its first thirty days (js/manager.js startPage) ---- */
+.s-got { background: var(--good); } .s-wait { background: var(--warn); } .s-off { background: #5a5a5c; }
+.c-got { stroke: var(--good); } .c-wait { stroke: var(--warn); } .c-off { stroke: #4a4a4c; }
+.fm-top .legend { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; }
+.fm-top .lg > span { white-space: nowrap; }
+.fm-days { display: grid; gap: 8px; border-top: 1px solid var(--edge); padding-top: 12px; }
+.fm-days p { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--mut); } .fm-days p b { color: var(--ink); } .fm-days .ax { font-size: 11px; }
+.fm-bars { display: flex; align-items: flex-end; gap: 4px; height: 46px; }
+.fm-bars i { flex: 1; max-width: 26px; border-radius: 4px; background: rgba(255, 255, 255, .26); min-height: 3px; } .fm-bars i.now { background: var(--acc); }
+.row.fm-r { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; min-height: 58px; }
+.row.fm-r > .nm:last-child { grid-row: 1 / span 2; }
+.fm-r .sub { grid-column: 1; grid-row: 2; }
+.fm-r .r { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 12px; }
+.fm-r .dots { display: inline-flex; gap: 5px; } .fm-r .dots i, .fm-r .dots i.on { width: 9px; height: 9px; border-radius: 50%; }
+.fm-r .dots i.s-got { background: var(--good); } .fm-r .dots i.s-wait { background: var(--warn); } .fm-r .dots i.s-off { background: #5a5a5c; }
+.fm-r .r b { font-size: 18px; font-weight: 800; min-width: 14px; text-align: end; } .fm-r b.z { color: var(--bad); }
+.fm-r .age { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.fm-r .sub.hot { color: var(--ink); }
+.fm-r .sub.hot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7a7a7c; margin-inline-end: 7px; vertical-align: 1px; } .fm-r .sub.q::before { background: var(--warn); }
+.fm-t .tn { grid-column: 2; grid-row: 1; font-size: 16px; font-weight: 800; white-space: nowrap; text-align: end; }
+.fm-t .dots { grid-column: 2; grid-row: 2; justify-content: flex-end; flex-wrap: wrap; max-width: 150px; }
+.fm-co { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .fm-co b { font-size: 40px; font-weight: 800; line-height: 1; } .fm-co span { font-size: 13.5px; color: var(--mut); }
+.fm-meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; } .fm-meter i { display: block; height: 100%; border-radius: 4px; background: var(--good); }
+.fm-two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+#fmBox .row.fm-r { min-height: 52px; }
+.fm-notes { display: grid; gap: 2px; } .fm-notes p { margin: 0; display: grid; gap: 3px; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); } .fm-notes p:nth-child(even) { background: rgba(255, 255, 255, .025); }
+.fm-notes b { font-size: 11.5px; font-weight: 600; color: var(--mut); } .fm-notes span { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.row.fm-r .nm { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }   /* a long company name takes a second line, never "..." */
+#fmWants .go, .go[data-fmlist], .go[data-fmwants] { min-height: 44px; }

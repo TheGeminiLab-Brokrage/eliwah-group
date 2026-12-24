@@ -518,6 +518,10 @@
       if (r.no_meeting) { e.nm = r.no_meeting; if (r.note) e.note = r.note; }
       /* build 217: what the admin corrected on this row since */
       if (r.corrected && r.corrected.length) e.corr = r.corrected;
+      /* the first month: what was said to have come of an offer, when it was neither a meeting nor a reservation: 'talking' or
+         'nothing' (the store's mm_answer), and how many days ago it was said */
+      if (r.kind === 'offer' && r.came) { var said = r.came_at ? cairo(r.came_at) : null; e.came = r.came; e.cameD = said ? Math.max(0, agoOf(fromIso(said.day))) : e.d; }
+      if (r.kind === 'offer' && Array.isArray(r.came_notes) && r.came_notes.length) e.notes = r.came_notes.map(function (x) { var w = x.at ? cairo(x.at) : null; return { t: String(x.t || ''), d: w ? Math.max(0, agoOf(fromIso(w.day))) : e.d }; });
       e.made = r.made_on;
       e.mine = r.created_by === me.id;
       /* build 140, AN OFFER A SALES MANAGER SENT HIMSELF (Muhanad, 2026-10-10). It is saved in the manager's
@@ -536,12 +540,13 @@
     var events = got.events.map(row).filter(Boolean);
     /* WHAT IS OLDER THAN THESE ENTRIES, company by company (the store's mm_older: c company, p and p2 the people, f first day,
        n requests, q and l the first and the last of them, s the furthest step, v the last visit) */
-    var past = {}, firstAgo = 0, here = {};
+    var past = {}, firstAgo = 0, here = {}, early = {};   /* early: who sent an offer before the entries on this page */
     got.events.forEach(function (r) { here[r.id] = 1; });
     function newOnes(rows) { return rows.filter(function (r) { if (here[r.id] || !ofThem(r.person_id, r.person2_id)) return false; here[r.id] = 1; return true; }).map(row).filter(Boolean); }
     var agoIso = function (s) { var d = s ? fromIso(s) : null; return d ? Math.max(0, agoOf(d)) : null; };
     (got.past || []).forEach(function (g) {
       firstAgo = Math.max(firstAgo, agoIso(g.f) || 0);
+      if ((g.s || 0) >= 1) early[g.p] = 1;
       var i = g.c ? cAt[g.c] : undefined, b, m; if (i === undefined) return;
       b = past[i] || (past[i] = { n: 0, last: null, first: null, step: 0, visit: null, who: {} });
       b.step = Math.max(b.step, g.s || 0);
@@ -559,6 +564,13 @@
       return d && cAt[f.company_id] !== undefined ? { id: 'f' + i, k: f.kind, c: cAt[f.company_id], m: -1, d: Math.max(0, agoOf(d)), t: 0 } : null;
     }).filter(Boolean);
 
+    /* THE FIRST MONTH (24 Dec 2026). servedBy: which of the sales agents he leads serve a company given to some. monthTeams: the
+       teams of the one above the managers (the CCO, a director) while he looks at all of them; null for a manager. */
+    var servedBy = {};
+    (got.agents || []).forEach(function (x) { var c = cAt[x.company_id], m = at[x.person_id]; if (lead && c !== undefined && m !== undefined && m < own) (servedBy[c] || (servedBy[c] = [])).push(m); });
+    var monthTeams = !above || sc ? null : (got.teams || []).filter(function (x) { return !!led[x.id] && team.slice(0, own).some(function (p) { return (people[p.id] || {}).team_id === x.id; }); })
+      .map(function (x) { return { id: x.id, name: (people[x.manager_id] || {}).name || x.name }; });
+    if (monthTeams && monthTeams.length < 2) monthTeams = null;
     function refusal(x) { var m = /MM_[A-Z_]+/.exec(String((x && x.body && x.body.message) || '')); return new Error(m ? m[0] : 'MM_FAILED'); }
     function rpc(fn, body) {
       return MM.auth.call('/rest/v1/rpc/' + fn, { method: 'POST', body: body }).then(function (x) {
@@ -729,6 +741,23 @@
           return n;
         });
       },
+      /* the first month: who has opened the app (null when the store does not say), who sent before these entries, whose companies */
+      hasOpened: function (i) { var id = team[i] && team[i].id; if (early[id] || events.some(function (e) { return e.by === i; })) return true; return got.opened ? !!got.opened[id] : null; },
+      early: function (i) { return !!team[i] && !!early[team[i].id]; },
+      servers: function (i) { return servedBy[i] || []; },
+      inPool: function (i) { return !!open[i] && !waits[i] && (!given[ids[i]] || !!servedBy[i] || (me.role === 'cco' && !sc)); },
+      monthTeams: monthTeams,
+      /* what came of an offer, said by its sales agent or by his manager (the store's mm_answer decides who may) */
+      answer: me.role !== 'sales' && me.role !== 'sales_manager' ? undefined : function (id, word, note) {
+        var e = events.filter(function (x) { return x.id === id; })[0];
+        if (!e) return Promise.reject(new Error('MM_NO_SUCH_ENTRY'));
+        return rpc('mm_answer', { p_offer: id, p_answer: word || null, p_note: note || null }).then(function (saved) {
+          var n = row(saved);
+          if (!n) throw new Error('MM_FAILED');
+          events[events.indexOf(e)] = n;
+          return n;
+        });
+      },
       reset: function () { /* nothing is kept on the phone */ }
     };
   }
@@ -779,7 +808,12 @@
       soft('/rest/v1/mm_company_agents?select=company_id,person_id'),
       soft('/rest/v1/mm_company_asks?select=company_id,person_id,status'),
       /* Round 1: the summary of everything before them, and the reservations of that time still open */
-      MM.auth.call('/rest/v1/rpc/mm_older', { method: 'POST', body: { p_before: since } }).then(function (x) { return x.status === 200 && x.body && Array.isArray(x.body.groups) ? x.body : null; }, function () { return null; })
+      MM.auth.call('/rest/v1/rpc/mm_older', { method: 'POST', body: { p_before: since } }).then(function (x) { return x.status === 200 && x.body && Array.isArray(x.body.groups) ? x.body : null; }, function () { return null; }),
+      /* the first month: which of the sales agents he leads have opened the app; null when the store does not say */
+      s.role === 'sales' ? Promise.resolve(null) : MM.auth.call('/rest/v1/rpc/mm_team_opened', { method: 'POST', body: {} }).then(function (x) {
+        if (x.status !== 200 || !Array.isArray(x.body)) return null;
+        var o = {}; x.body.forEach(function (p) { if (p.opened) o[p.id] = 1; }); return o;
+      }, function () { return null; })
     ]).then(function (a) {
       /* no summary (a store that does not have it yet): the older entries themselves, so nothing is ever left out in silence */
       return a[9] ? a : more().then(function (rows) { a[4] = rows.concat(a[4]); return a; });
@@ -793,7 +827,7 @@
         try { pick = new URLSearchParams(location.search).get('team'); } catch (e) { pick = null; }
         if (pick && !a[2].some(function (x) { return x.id === pick; })) pick = null;
       }
-      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: pick ? { teams: [pick] } : null, past: sum.groups, more: more }, s); };
+      var make = function () { return buildStore(a[0], { people: a[1], teams: a[2], companies: a[3], events: a[4], follow: a[5], given: a[6], agents: a[7], asks: a[8], scope: pick ? { teams: [pick] } : null, past: sum.groups, more: more, opened: a[10] }, s); };
       /* build 132: making the book out of the answers is real work, and on My activity they can arrive
          while the pulse is drawing its lines. Then it waits for the lines to rest (MM.entry.calm, js/manager.js). */
       var e = MM.entry;

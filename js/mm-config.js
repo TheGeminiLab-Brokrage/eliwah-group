@@ -36,6 +36,9 @@
     /* his norms (memory "sales norms", the same as Main Marks): at least 3 broadcasts a day, 10 orientations a week */
     salesDay: { broadcasts: 3 },
     salesWeek: { orientations: 10 },
+    /* THE FIRST MONTH (Muhanad, 24 Dec 2026): a team's Home for its first `days` days, counted from its first offer and never from before
+       `live`, the day the page went live, so a team already working gets the whole month. Remove the line and the usual Home is back. */
+    firstMonth: { live: '2026-12-25', days: 30 },
     store: E.store,
     roles: E.roles,
     salesTeam: null,
