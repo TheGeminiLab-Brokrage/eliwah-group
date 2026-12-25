@@ -161,7 +161,9 @@
     floors.forEach(function (f) { st.parts[f].forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); });
     var x = Math.max.apply(null, xs), y = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
     /* the stage crops with "slice": map through the box the browser actually shows */
-    var box = document.querySelector('.stage svg').getBoundingClientRect();
+    var pic = document.querySelector('.stage svg');
+    if (!pic) return null;                       /* no picture on the page: no marker, and never a stopped page */
+    var box = pic.getBoundingClientRect();
     var v = st.view, s = Math.max(box.width / v[2], box.height / v[3]);
     var ox = (box.width - v[2] * s) / 2, oy = (box.height - v[3] * s) / 2;
     /* just inside the floor's end, never past the stage's edge */
@@ -194,8 +196,8 @@
         g.classList.remove('on'); void g.getBBox(); g.classList.add('on');
       } else if (!want) g.classList.remove('on');
     });
-    if (l) {
-      var m = markAt(on);
+    var m = l ? markAt(on) : null;
+    if (m) {
       marker.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
       marker.classList.add('on');
       tag.textContent = l.name + ' · ' + (one ? st.partName[on[0]] : floorsLabel(l));
@@ -388,8 +390,14 @@
       readLive(book).then(function () {
         reading = false;
         if (!s.parentNode) return;
+        /* build 44: the building's picture is ONE node, and drawing the page again takes it. When the list says what the
+           page already shows (or could not be read), the page on the screen stays, so its picture and its light go back to
+           it. Without this the picture disappeared, and in Key and Circle a tapped floor showed no units. */
+        var ready = lineReady, hero0 = stg.parentNode;
         var again = linePage(l);
         if (shown() === before) {
+          if (hero0) hero0.insertBefore(stg, hero0.firstChild);
+          lineReady = ready;
           /* the same list: only the "Updated" line (and a warning, if the read failed) */
           var oldSync = s.querySelector('.q-sync'), newSync = again.querySelector('.q-sync');
           if (oldSync && newSync) oldSync.parentNode.replaceChild(newSync, oldSync);
