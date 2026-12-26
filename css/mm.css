@@ -632,3 +632,36 @@ body { font-family: var(--mm-font); font-size: 16px; font-weight: 300; line-heig
 .q-unit.is-held, .q-unit.is-held:hover { cursor: default; background: transparent; border-color: rgba(217, 151, 31, .45); box-shadow: inset 3px 0 0 #D9971F; }
 .q-unit.is-held .q-ucode, .q-unit.is-held .q-umeta { opacity: .72; }
 .q-unit.is-held .q-uprice { color: #E7B04A; font-size: 13px; letter-spacing: .04em; }
+
+/* ---- build 46 (26 Dec 2026, his word: "fill the empty side of the Eliwah page"): a laptop, or an iPad held
+   sideways. The page was a 760 px column with the right side empty. The same cards and colours, set side by side:
+   the picture and its floors, the plan and its units, the price and its payments. Under 1000 px nothing changes. */
+@media (min-width: 1000px) {
+  .q[data-line] { max-width: none; }
+  /* 1 · the building beside its floors */
+  .q[data-line] > .q-step:nth-of-type(1) > .q-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .q[data-line] > .q-step:nth-of-type(1) > .q-b > * { grid-column: 2; }
+  .q[data-line] > .q-step:nth-of-type(1) > .q-b > .q-hero { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
+  /* 2 · the plan beside its units */
+  .q[data-line] .q-panel { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); align-items: start; }
+  .q[data-line] .q-panel > * { grid-column: 1; }
+  .q[data-line] .q-panel > .q-phead { grid-column: 1 / -1; }
+  .q[data-line] .q-panel > .q-units { grid-column: 2; grid-row: 2 / span 4; align-self: stretch; max-height: 640px; border-inline-start: 1px solid var(--q-edge); }
+  .q[data-line] .q-sort { flex: 0 1 280px; }
+  /* 3 · the price and the plan beside every payment; Send stays last */
+  .q[data-line] .q-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 20px; align-items: start; }
+  .q[data-line] .q-detail > *, .q[data-line] .q-figs > * { grid-column: 1; min-width: 0; }
+  .q[data-line] .q-figs { display: contents; }
+  .q[data-line] .q-figs > .q-sched-wrap { grid-column: 2; grid-row: 1 / span 30; }
+  .q[data-line] .q-figs > .q-sched-wrap > .q-sched { margin-top: 0; }
+  .q[data-line] .q-detail > .q-actions { grid-column: 1 / -1; }
+  .q[data-line] .q-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .q[data-line] .q-tiles > .q-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .q[data-line] .q-detail > .q-actions { margin-top: 20px; }
+}
+/* the narrowest of them (an older iPad held sideways): the payments need the wider side, or their last column is cut */
+@media (min-width: 1000px) and (max-width: 1139px) {
+  .q[data-line] .q-detail { grid-template-columns: minmax(0, .74fr) minmax(0, 1.26fr); column-gap: 16px; }
+  .q[data-line] .q-sched th, .q[data-line] .q-sched td { padding-left: 8px; padding-right: 8px; }
+  .q[data-line] .q-sched th { letter-spacing: .04em; }
+}
