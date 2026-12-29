@@ -56,7 +56,11 @@
     function load() {
       busy = true;
       return X.getAll('/rest/v1/mm_events?select=*&order=id.asc')
-        .then(function (rows) { ev = rows.slice().sort(function (a, b) { return a.on_date < b.on_date ? -1 : a.on_date > b.on_date ? 1 : 0; }); busy = false; failed = false; }, function () { busy = false; failed = true; });
+        .then(function (rows) { 
+          /* build 47: an entry of a team that has no manager (the first days) belongs to the team of the manager the store gives it */
+          var tms = X.teams(), none = {}, lead = {}; tms.forEach(function (x) { if (x.manager_id) lead[x.manager_id] = x.id; else none[x.id] = 1; });
+          rows = rows.map(function (e) { return none[e.team_id] && lead[e.manager_id] ? Object.assign({}, e, { team_id: lead[e.manager_id] }) : e; });
+          ev = rows.slice().sort(function (a, b) { return a.on_date < b.on_date ? -1 : a.on_date > b.on_date ? 1 : 0; }); busy = false; failed = false; }, function () { busy = false; failed = true; });
     }
     function ready(then) {
       if (ev || busy) return;
@@ -101,6 +105,16 @@
       });
       return o;
     }
+    /* BUILD 47, A SALES AGENT CHANGES TEAM. An entry counts for the team and the manager of its day. inTeam: one agent's
+       entries made in one team. mates243: the agents a team's figures are made of: today's, then those who did some of it and
+       are elsewhere now. managerOf: who managed the agent that day (the store writes it; before that, the team's manager). */
+    function inTeam(list, pid, tid) { return list.filter(function (e) { return (e.person_id === pid && e.team_id === tid) || (e.person2_id === pid && e.team2_id === tid); }); }
+    function mates243(tid, list) {
+      var here = {}; list.forEach(function (e) { if (e.team_id === tid) here[e.person_id] = 1; if (e.team2_id === tid && e.person2_id) here[e.person2_id] = 1; });
+      return X.people().filter(function (p) { return p.role === 'sales' && here[p.id] && p.team_id !== tid; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    }
+    function elsewhere(p) { return p.name + ' (' + t('now in another team') + ')'; }
+    function managerOf(e, pid) { var two = pid && e.person2_id === pid && e.person_id !== pid, m = two ? e.manager2_id : e.manager_id, tm = X.team(two ? e.team2_id : e.team_id); return m !== undefined ? m : tm ? tm.manager_id : null; }
     function waits(e) { if (e.kind !== 'offer') return false; var p = X.person(e.person_id); return !!p && /^(sales_manager|director|cco)$/.test(p.role); }
     function listed() { return X.companies().filter(function (c) { return c.active && !c.pending && !c.merged_into; }); }
     /* every company of Team Pulse's list: those on the list, and one switched off that an entry stands on */
@@ -266,11 +280,11 @@
     function openTeam(id) {
       var tm = X.team(id); if (!tm) return;
       var r = range(), now = ev.filter(function (e) { return inR(e, r); }), n = tally(now, null, id), d = X.person(tm.director_id);
-      var rows = members(tm).map(function (p) {
-        var x = tally(now, p.id);
+      var old = mates243(id, now), rows = members(tm).concat(old).map(function (p) {
+        var x = tally(inTeam(now, p.id, id), p.id);
         var bits = [many(x.orientation, 'orientation'), many(x.workshop, 'workshop'), many(x.meeting, 'meeting'), many(x.reservation, 'reservation')].filter(function (w, i) { return [x.orientation, x.workshop, x.meeting, x.reservation][i]; });
         if (x.contract) bits.push(egp(x.value));
-        return '<div class="row flat' + (p.active ? '' : ' gone') + '"><span class="nm">' + nm(p.name) + (p.role === 'sales_manager' ? ' <b class="adm-tag">' + t('Manager') + '</b>' : '') + '</span><span class="sub">' + (bits.join(' · ') || t('No visit, no meeting')) + '</span><span class="val">' + x.special + '<small>' + t('requests') + '</small></span></div>';
+        return '<div class="row flat' + (p.active && old.indexOf(p) === -1 ? '' : ' gone') + '"><span class="nm">' + nm(p.name) + (old.indexOf(p) !== -1 ? ' <b class="adm-tag">' + t('now in another team') + '</b>' : '') + (p.role === 'sales_manager' ? ' <b class="adm-tag">' + t('Manager') + '</b>' : '') + '</span><span class="sub">' + (bits.join(' · ') || t('No visit, no meeting')) + '</span><span class="val">' + x.special + '<small>' + t('requests') + '</small></span></div>';
       }).join('');
       var w = document.getElementById('aw');
       if (!w) { w = document.createElement('div'); w.id = 'aw'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); document.body.appendChild(w); }
@@ -347,10 +361,10 @@
       var r = range(), now = ev.filter(function (e) { return inR(e, r); }), n = tally(now), at = key.indexOf(':'), kind = at === -1 ? key : key.slice(0, at), arg = at === -1 ? '' : key.slice(at + 1);
       var tms = X.teams(), people = sellers().filter(function (p) { return p.team_id && (p.active || tally(now, p.id).special); });
       if (kind === 'team') {
-        if (arg) { tms = tms.filter(function (x) { return x.id === arg; }); people = people.filter(function (p) { return p.team_id === arg; }); n = tally(now, null, arg); }
+        if (arg) { tms = tms.filter(function (x) { return x.id === arg; }); people = people.filter(function (p) { return p.team_id === arg; }).concat(mates243(arg, now)); n = tally(now, null, arg); }
         var dirs = {}; tms.forEach(function (tm) { var k = dirOfT(tm); dirs[k] = (dirs[k] || 0) + tally(now, null, tm.id).value; });
         var teamRows = tms.map(function (tm) { var x = tally(now, null, tm.id); return [X.teamLabel(tm), dirOfT(tm), x.special, x.broadcast, x.orientation, x.workshop, x.meeting, x.reservation, x.contract, x.value]; });
-        var agentRows = people.map(function (p) { var x = tally(now, p.id); return [p.name, teamOfP(p), x.special, x.broadcast, x.orientation, x.workshop, x.meeting, x.reservation, x.contract, x.value]; })
+        var agentRows = people.map(function (p) { var x = tally(arg ? inTeam(now, p.id, arg) : now, p.id); return [arg && p.team_id !== arg ? elsewhere(p) : p.name, teamOfP(p), x.special, x.broadcast, x.orientation, x.workshop, x.meeting, x.reservation, x.contract, x.value]; })
           .sort(function (a, b) { return b[9] - a[9] || b[2] - a[2]; });
         /* a manager is not a sales agent: never among those who sent nothing, and listed only with a row of their own */
         var lead = {}; people.forEach(function (p) { if (p.role === 'sales_manager') lead[p.name] = 1; });
@@ -498,7 +512,7 @@
       mounted: mounted, engine: engine, over: function (c) { if (PU) PU.over(c); }, find: function (q) { if (PU) PU.find(q); }, fit: function () { if (engine()) PU.fit(); }, shutGlass: function () { if (PU) PU.shutGlass(); },
       parts: function (id) { return pulse().parts(id); }, bars: function (id) { return pulse().bars(id); }, pool: pool,
       /* build 218: for js/admin-reports.js */
-      events: function () { return ev; }, read: function () { return ev ? Promise.resolve() : load().then(function () { if (!ev) throw new Error('store'); }); }, inR: inR, before: before, span: span, shift: shift, back: back, rangeText: rangeText, fileRange: fileRange, tally: tally, states: states, listed: listed,
+      events: function () { return ev; }, read: function () { return ev ? Promise.resolve() : load().then(function () { if (!ev) throw new Error('store'); }); }, inR: inR, before: before, span: span, shift: shift, back: back, rangeText: rangeText, fileRange: fileRange, tally: tally, inTeam: inTeam, mates: mates243, elsewhere: elsewhere, managerOf: managerOf, states: states, listed: listed,
       STATE: STATE, KIND: KIND, kindOf: kindOf, short: short, PAL: PAL, base: base, cap: cap, make: make,
       describe: function (r, k) { OV = { from: r.from, to: r.to }; try { return describe(k); } finally { OV = null; } },
       inventory: function (as, btn) { make(inventoryReport(), as, btn, { from: back(0), to: back(0) }); },

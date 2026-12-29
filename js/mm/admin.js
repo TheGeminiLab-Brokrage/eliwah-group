@@ -942,11 +942,13 @@
       /* build 154, his pick: the undo of that block (the demo until the database step) */
       (p.wrong_names >= 3 ? '<button class="btn" type="button" id="aUnblock">' + t('Let {name} send new company names again', { name: esc(p.name) }) + '</button><p class="note">' + t('The count of wrong spellings goes back to 0. Everything already sent stays as it is.') + '</p>' : '') +
       (p.role === 'sales' ? '<button class="btn ghost" type="button" data-rp-from="agent:' + esc(p.id) + '">' + t('Make a report') + '</button>' : '') +
+      (theirs(p).length ? '<button class="btn ghost" type="button" id="aTheirs">' + t('Their companies · {n}', { n: theirs(p).length }) + '</button>' : '') +   /* build 47 */
       '<button class="btn ghost" type="button" id="aEdit">' + t('Change the name, title, role or team') + '</button>' +
       '<button class="btn ghost" type="button" id="aReset">' + t('Reset the password') + '</button>' +
       (self ? '' : '<button class="btn' + (p.active ? ' ghost adm-danger' : '') + '" type="button" id="aOnOff">' + (p.active ? t('Switch this account off') : t('Switch this account on again')) + '</button>') +
       '<p class="note">' + (p.active ? t('Switching off stops the sign-in at once. Nothing recorded under this account is removed.') : t('Switched off: this account cannot sign in. Everything recorded under it is still with its team.')) + '</p></div>');
     $('aEdit').addEventListener('click', function () { openEdit(p); });
+    if ($('aTheirs')) $('aTheirs').addEventListener('click', function () { openTheirs(p, function () { openPerson(p.id); }); });
     if ($('aUnblock')) $('aUnblock').addEventListener('click', function () {
       send($('aUnblock'), rpc('mm_admin_unblock', { p_person: p.id }), function () { closeSheet(); again(t('{name} can send new company names again.', { name: p.name })); });
     });
@@ -980,6 +982,41 @@
       return !c.pending && !c.merged_into && l.indexOf(p.id) !== -1 && !l.some(function (id) { var q = id !== p.id && person(id); return !!q && q.active && q.role === 'sales'; });
     });
   }
+  /* BUILD 47, THE COMPANIES IN ONE PERSON'S NAME, TICKED AND HANDED TO ANOTHER (Muhanad, 29 Dec 2026: an agent who changes team keeps
+     the companies; "if the old manager asks ... he will give the name of the companies to the admin, and the admin will go ahead and
+     assign them to the new sales agent in his team"). Here an agent has up to 400, so they are chosen in one list. Whoever else
+     serves a company keeps serving it. */
+  function theirs(p) { return companies.filter(function (c) { return !c.pending && !c.merged_into && (circle[c.id] || []).indexOf(p.id) !== -1; }); }
+  function openTheirs(p, back) {
+    var all = theirs(p).sort(byName), on = {}, shown = all, drawn = 0, to = '', box;
+    var mates = people.filter(function (x) { return x.active && x.role === 'sales' && x.id !== p.id; }).sort(byName);
+    var others = function (c) { return (circle[c.id] || []).filter(function (id) { return id !== p.id; }).map(person).filter(Boolean).map(function (x) { return x.name; }); };
+    var group = function (tm) { var l = mates.filter(function (x) { return tm ? x.team_id === tm.id : !team(x.team_id); }); return l.length ? '<optgroup label="' + esc(tm ? teamLabel(tm) : t('Not in a team')) + '">' + l.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</optgroup>' : ''; };
+    showSheet('<div><h3>' + nm(p.name) + '</h3><p class="role">' + (all.length === 1 ? t('One company') : t('{n} companies', { n: all.length })) + (p.active ? '' : ' · ' + t('Switched off')) + '</p></div><div class="form">' +
+      '<label class="fld adm-find"><input id="thF" type="search" autocomplete="off" placeholder="' + esc(t('Search a company')) + '" aria-label="' + esc(t('Search a company')) + '"></label>' +
+      '<button class="also adm-link" type="button" id="thAll"></button><div class="ops win" id="thL" tabindex="0" role="group" aria-label="' + esc(t('Companies')) + '"></div>' +
+      '<label class="fld">' + t('Give them to') + '<select id="thTo"><option value="" selected disabled>' + t('Choose') + '</option>' + teams.map(group).join('') + group(null) + '</select></label>' +
+      '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="thGo"></button><button class="btn ghost" type="button" id="thNo">' + t('Cancel') + '</button></div>');
+    box = $('thL');
+    var chosen = function () { return all.filter(function (c) { return on[c.id]; }); };
+    var words = function () { var n = chosen().length, a = shown.length && shown.every(function (c) { return on[c.id]; }); $('thGo').textContent = n ? t('Next · chosen: {n}', { n: n }) : t('Choose companies'); $('thGo').disabled = !n; $('thAll').textContent = a ? t('Choose none') : t('Choose all · {n}', { n: shown.length }); $('thAll').hidden = !shown.length; };
+    var more = function () { var part = shown.slice(drawn, drawn + 60); drawn += part.length; box.insertAdjacentHTML('beforeend', part.map(function (c) { var o = others(c); return '<button class="op th47" type="button" data-th="' + esc(c.id) + '" aria-pressed="' + !!on[c.id] + '"><span>' + nm(c.name) + (o.length ? '<small>' + t('also with {names}', { names: nm(o.join(AR ? '، ' : ', ')) }) + '</small>' : '') + '</span><span class="adm-tick" aria-hidden="true"></span></button>'; }).join('')); edges(); };
+    var list = function () { var q = $('thF').value, f = MM.nameFind(all, q, function (c) { return c.name; }); shown = f ? f.map(function (x) { return x.item; }) : all; drawn = 0; box.innerHTML = ''; box.scrollTop = 0; more(); if (!shown.length) box.innerHTML = '<p class="note">' + t('Nothing begins with that.') + '</p>'; words(); };
+    box.addEventListener('scroll', function () { if (drawn < shown.length && box.scrollHeight - box.clientHeight - box.scrollTop < 300) more(); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('[data-th]'); if (!b) return; if (on[b.dataset.th]) delete on[b.dataset.th]; else on[b.dataset.th] = 1; b.setAttribute('aria-pressed', String(!!on[b.dataset.th])); $('aErr').hidden = true; words(); });
+    $('thF').addEventListener('input', list);
+    $('thAll').addEventListener('click', function () { var a = shown.every(function (c) { return on[c.id]; }); shown.forEach(function (c) { if (a) delete on[c.id]; else on[c.id] = 1; }); [].forEach.call(box.children, function (b) { if (b.dataset.th) b.setAttribute('aria-pressed', String(!!on[b.dataset.th])); }); words(); });
+    $('thTo').addEventListener('change', function () { to = this.value; $('aErr').hidden = true; });
+    $('thNo').addEventListener('click', back);
+    $('thGo').addEventListener('click', function () {
+      var l = chosen(), x = person(to); if (!l.length) return;
+      if (!x) return bad(t('Choose who serves them.'));
+      confirmIn(t('Hand them over'), (l.length === 1 ? t('One company goes from {a} to {b}.', { a: nm(p.name), b: nm(x.name) }) : t('{n} companies go from {a} to {b}.', { n: l.length, a: nm(p.name), b: nm(x.name) })) + ' ' + t('What was done with them stays in the history.'), t('Hand them over'), false, function (btn) {
+        send(btn, rpc('mm_admin_move_companies', { p_from: p.id, p_to: x.id, p_companies: l.map(function (c) { return c.id; }) }), function () { closeSheet(); again(l.length === 1 ? t('One company now belongs to {name}.', { name: x.name }) : t('{n} companies now belong to {name}.', { n: l.length, name: x.name })); });
+      }, function () { openTheirs(p, back); });
+    });
+    list();
+  }
   /* who serves them from today: one sales agent, everyone, or later (then they wait on her Home). `next` is what she was doing */
   function handCompanies(p, title, go, next, back, later) {
     var his = onlyHis(p), mates = people.filter(function (x) { return x.active && x.role === 'sales' && x.id !== p.id; }).sort(function (a, b) { return (b.team_id === p.team_id) - (a.team_id === p.team_id) || byName(a, b); });
@@ -987,8 +1024,9 @@
       '<p class="note">' + his.slice(0, 4).map(function (c) { return nm(c.name); }).join(AR ? '، ' : ', ') + (his.length > 4 ? ' …' : '') + '</p>' +
       '<label class="fld">' + t('Who serves them from today?') + '<select id="aHand"><option value="?" selected disabled>' + t('Choose') + '</option><option value="">' + t('Everyone') + '</option>' +
         mates.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + (p.team_id && x.team_id === p.team_id ? ' · ' + t('same team') : '') + '</option>'; }).join('') + (later ? '<option value="later">' + t('Decide later') + '</option>' : '') + '</select></label>' +
-      (later ? '<p class="note" id="aHandL" hidden>' + t('They wait on your Home until you choose.') + '</p>' : '') +
-      '<p class="note bad" id="aErr" hidden></p><button class="btn' + (later ? ' adm-danger-solid' : '') + '" type="button" id="aHandGo">' + go + '</button><button class="btn ghost" type="button" id="aHandNo">' + t('Cancel') + '</button></div>');
+      (later ? '<p class="note" id="aHandL" hidden>' + t('They wait on your Home until you choose. There you can give some to each sales agent.') + '</p>' : '') +
+      '<p class="note bad" id="aErr" hidden></p><button class="btn' + (later ? ' adm-danger-solid' : '') + '" type="button" id="aHandGo">' + go + '</button>' + (later || his.length < 2 ? '' : '<button class="btn ghost" type="button" id="aHandSome">' + t('Choose some for each sales agent') + '</button>') + '<button class="btn ghost" type="button" id="aHandNo">' + t('Cancel') + '</button></div>');
+    if ($('aHandSome')) $('aHandSome').addEventListener('click', function () { openTheirs(p, function () { handCompanies(p, title, go, next, back, later); }); });
     $('aHand').addEventListener('change', function () { $('aErr').hidden = true; if ($('aHandL')) $('aHandL').hidden = this.value !== 'later'; });
     $('aHandNo').addEventListener('click', back);
     $('aHandGo').addEventListener('click', function () {
@@ -1005,15 +1043,22 @@
       '<label class="fld">' + t('Full name, in English letters') + '<input id="aName" type="text" autocomplete="off" value="' + esc(p.name) + '"></label>' +
       '<label class="fld">' + t('Job title') + '<input id="aTitle" type="text" autocomplete="off" value="' + esc(p.title) + '"></label>' +
       '<label class="fld" id="aTeamBox">' + t('Team') + '<select id="aTeam">' + teamOptions(p.team_id, t('Not in a team')) + '</select></label>' +
-      '<p class="note">' + t('Moving a person to another team moves everything they recorded with them: the new manager sees it, the old manager no longer does.') + '</p>' +
+      /* build 47 (Muhanad, 29 Dec 2026): no question, one line. The companies go with the agent; the past stays where it was made */
+      '<p class="note" id="aMoves" hidden></p>' +
       '<p class="note bad" id="aErr" hidden></p><button class="btn" type="button" id="aSave">' + t('Save') + '</button></div>');
     if ($('aRole')) $('aRole').addEventListener('click', function (e) {
       var b = e.target.closest('[data-role]'); if (!b) return;
       role = b.dataset.role;
       Array.prototype.forEach.call($('aRole').children, function (c) { c.setAttribute('aria-pressed', c === b); });
-      $('aTeamBox').hidden = !!NO_TEAM[role];
+      $('aTeamBox').hidden = !!NO_TEAM[role]; moves();
     });
     $('aTeamBox').hidden = !!NO_TEAM[role];
+    function moves() {
+      var to = $('aTeam').value, on = p.role === 'sales' && role === 'sales' && !!p.team_id && !!to && to !== p.team_id, n = theirs(p).length;
+      $('aMoves').hidden = !on; if (!on) return;
+      $('aMoves').innerHTML = (n ? '<b>' + (n === 1 ? t('One company goes with {name}.', { name: nm(p.name) }) : t('{n} companies go with {name}.', { n: n, name: nm(p.name) })) + '</b> ' : '') + t('What was done so far stays with the old manager. The new manager counts from today.');
+    }
+    $('aTeam').addEventListener('change', moves);
     $('aSave').addEventListener('click', function () {
       var name = $('aName').value.replace(/\s+/g, ' ').trim(), teamId = NO_TEAM[role] ? null : $('aTeam').value || null;
       if (!name) return bad(t('Enter the name.'));

@@ -61,6 +61,8 @@
     'A new company is one that sent your team its first request in these dates. It counts once, for the sales agent who answered that request, whether the name was on the list or that agent added it. A visit made by two counts for each of them.': 'A new company is one that sent its first request in these dates. It counts once, for the sales agent who answered that request, whether the name was on the list or that agent added it. A visit made by two counts for each of them.',
     '{state} with your team · {ago}': '{state} · {ago}', 'Requests to your team, week by week': 'Requests, week by week', 'Who in your team, and what it asks for': 'Sales agents, and the unit types sent to it', 'Asks for': 'Unit types sent to it',
     'Since the first entry, your team only.': 'Since the first entry.', '{x} asked your team for the first time in these dates.': '{x} asked for the first time in these dates.', 'The first request to your team falls in these dates.': 'The first request falls in these dates.', '{x} asked your team in these dates.': '{x} asked in these dates.',
+    'Worked with your team before': 'Worked with this team before', 'With your team until {date}': 'With this team until {date}', 'Before your team': 'Before this team', 'While in your team': 'While in this team',
+    'Asked before your team, {date}': 'Asked before this team, {date}', 'This was done while {name} was in your team. Only the admin can correct it now.': 'This was done while {name} was in this team.',
     '{n} sent by you': '{n} sent by a manager', 'Whole team': 'Full analysis', 'Team Pulse': 'Admin'
   };
   /* the keys, for the Arabic check: t('Has not sent a request yet.') t('Has sent requests, and has not brought a client to a meeting.') t('Worked with {x} companies') t('Companies, ranked') t('Sales agents') t('Sales agents') t('Companies') t('no request yet') t('How far each of the {n} companies has ever got.') t('How it moved') t('Asked for an offer in the last two weeks.') t('No request for a month.') t('Has not asked for an offer yet.') t('Requests · 12 weeks') t('Requests') t('Sales agents') t('Sales agents, so far') t('Latest') t('No activity in these dates.') t('The sales agents worked with {a} of {b} companies in these dates, and {c} of them brought a meeting.') t('A company is active when it asked for an offer in the last two weeks, gone quiet after two weeks of silence, and inactive after a month.') t('The ladder is how far each company has ever got: asked, brought a meeting, reserved, signed. A company stands on the highest step it has reached. This page compares the day before these dates with today, and counts each company once.') t('A new company is one that sent its first request in these dates. It counts once, for the sales agent who answered that request, whether the name was on the list or that agent added it. A visit made by two counts for each of them.') t('Requests, week by week') t('Sales agents, and the unit types sent to it') t('Unit types sent to it') t('Since the first entry.') t('{x} asked for the first time in these dates.') t('The first request falls in these dates.') t('{x} asked in these dates.') t('{n} sent by a manager') t('Full analysis') t('Admin') */
@@ -288,6 +290,7 @@
   NOUN.unstarted = ['not started', 'not started', 'مندوب واحد لم يبدأ بعد', 'مندوبان لم يبدآ بعد', 'لم يبدأوا بعد', 'لم يبدأوا بعد'];   /* the first month */
   NOUN.entry = ['entry', 'entries', 'إدخال واحد', 'إدخالان', 'إدخالات', 'إدخالاً'];
   /* ELIWAH 13 Dec 2026 */
+  NOUN.visit = ['visit', 'visits', 'زيارة واحدة', 'زيارتان', 'زيارات', 'زيارة'];   /* build 47 */
   NOUN.client = ['direct client', 'direct clients', 'عميل مباشر واحد', 'عميلان مباشران', 'عملاء مباشرين', 'عميلاً مباشراً'];
   function count(n, k) {
     var N = NOUN[k];
@@ -369,7 +372,14 @@
          past MINE: a colleague of another team, named on a shared deal or visit and never listed.
        On the demo book, and on a sales agent's own page, both are simply the whole list. */
     var OWN = !MY && B.own !== undefined ? B.own : TEAM.length, MINE = !MY && B.mine !== undefined ? B.mine : TEAM.length, has = {};
+    /* BUILD 47, A SALES AGENT CHANGES TEAM (Muhanad, 29 Dec 2026). An entry stays with the team and the manager of its day
+       (js/manager-book.js). PRE: what his agents did before they came to him, company by company: read, marked, in no figure.
+       A name marked `left` is an agent who did some of this team's work and is in another team now. */
+    var PRE = {}, preAll = [];
+    function tmAt(e) { return e.tm || (B.teamOf ? B.teamOf(e.m) : null); }
+    function gone243(i) { return !!TEAM[i] && !!TEAM[i].left; }
     function load() {
+      PRE = {}; preAll = !MY && B.pre ? B.pre() : []; preAll.forEach(function (e) { if (e.c !== null && e.c !== undefined) (PRE[e.c] || (PRE[e.c] = [])).push(e); });
       all = B.events(); events = MY ? all.filter(function (e) { return e.m === ME || e.m2 === ME; }) : all;
       has = {}; events.forEach(function (e) { has[e.m] = 1; if (e.m2 !== undefined) has[e.m2] = 1; });
     }
@@ -462,7 +472,7 @@
       var c = book[v.c], was, next;
       /* build 220: over every team, what followed a visit is still judged on the rows of the visit's own team, as that
          team's manager reads it */
-      var own = !B.manyTeams ? null : function (e) { var T = B.teamOf(v.m); return B.teamOf(e.m) === T || (e.m2 !== undefined && B.teamOf(e.m2) === T); };
+      var own = !B.manyTeams ? null : function (e) { var T = tmAt(v); return tmAt(e) === T || (e.tm2 || (e.m2 !== undefined ? B.teamOf(e.m2) : null)) === T; };
       var reqs = own ? c.reqsT.filter(own) : c.reqsT;
       if (v.k === 'orientation') {
         was = reqs.filter(function (e) { return e.d > v.d; });
@@ -550,13 +560,17 @@
       A.direct = (B.directs || []).filter(function (e) { return inP(e) && (MY || !e.wait); }).sort(newest);
       A.added = (B.opened || []).filter(function (x) { return x.d <= period.from && x.d >= period.to; });
       A.fresh = book.filter(function (c) { return c.first !== null && c.first <= period.from && c.first >= period.to; });
-      A.people = TEAM.map(function (p, i) {
+      var everyone = TEAM.map(function (p, i) {
         var mine = crewPer.filter(function (e) { return e.m === i || e.m2 === i; });
         return { id: i, name: p.name, title: p.title, code: p.code, off: !!p.off, n: tally(mine, i), companies: distinct(mine.filter(function (e) { return e.k === 'offer'; }), 'c').length, last: mine.slice().sort(newest)[0] || null,
           ho: mine.filter(function (e) { return e.ho && e.m === i; }).length };
       /* build 140: the manager himself is never among his sales agents, whatever row carries his name */
-      }).filter(function (p) { return (p.id < OWN || (p.id < MINE && has[p.id] && (!ADM || p.last))) && (MY || p.id !== B.me); })
+      }).filter(function (p) { return (p.id < OWN || (p.id < MINE && has[p.id] && (!ADM || p.last || gone243(p.id)))) && (MY || p.id !== B.me); })
         .sort(function (a, b) { return b.n.special - a.n.special || b.n.offers - a.n.offers || a.name.localeCompare(b.name); });
+      /* build 47: those who left are in no list of the team; a table whose rows must add up to the team's total names them last (A.folk) */
+      A.people = everyone.filter(function (p) { return !gone243(p.id); });
+      A.former = everyone.filter(function (p) { return gone243(p.id); });
+      A.folk = A.people.concat(A.former.filter(function (p) { return p.last; }).map(function (p) { return Object.assign({}, p, { name: p.name + ' (' + t('now in another team') + ')' }); }));
       /* the sales agents he leads today: who the day's dial and "nothing sent yet" are about */
       A.crew = A.people.filter(function (p) { return p.id < OWN; });
       A.maxOffers = Math.max.apply(null, A.people.map(function (p) { return p.n.offers; }).concat([0])) || 1;
@@ -595,7 +609,8 @@
       /* a salesperson's page: his reservations still open today, and what he entered in the dates (an
          offer is never entered, it is counted when it is sent; a cancellation is the manager's) */
       /* build 135: the manager's Record offers his team's open reservations for a contract, the same way */
-      A.open = events.filter(function (e) { return e.k === 'reservation' && !e.end; }).sort(newest);
+      /* build 47: an open reservation is signed or cancelled by whoever leads its agent TODAY (the store's rule), whichever team it counts for */
+      A.open = events.filter(function (e) { return e.k === 'reservation' && !e.end && !(gone243(e.m) && !(e.m2 !== undefined && e.m2 < OWN)); }).concat(preAll.filter(function (e) { return e.k === 'reservation' && !e.end; })).sort(newest);
       /* newest first; two entries made in the same minute keep the later one on top, so what he just saved is the first row */
       A.entered = MY ? inPer.filter(function (e) { return e.k !== 'offer' && e.k !== 'cancel'; }).sort(function (a, b) { return newest(a, b) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || String(b.id).localeCompare(String(a.id)); }) : [];
       A.salesByC =book.map(function (c) { return { c: c, v: A.byC[c.id].value, n: A.byC[c.id].contract }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.v - a.v; });
@@ -613,7 +628,7 @@
     }
     function strip12(c) { return '<span class="strip" role="img" aria-label="' + esc(t('Requests in each of the last 12 weeks')) + '">' + c.w.map(function (n, i) { return '<i class="' + (n ? 'on' + Math.min(3, n) : '') + '" title="' + esc(weekLabel(i)) + ': ' + n + '"></i>'; }).join('') + '</span>'; }
     function pill(state, beat) { return '<span class="pill ' + (beat && state === 'quiet' ? 'q' : '') + '"><i class="s-' + state + '"></i>' + STATE[state] + '</span>'; }
-    function ago(c) { return c.days === null ? t('No request yet') : c.days === 0 ? t('Asked today') : c.days === 1 ? t('Last asked yesterday') : t('Last asked {n} days ago', { n: c.days }); }
+    function ago(c) { return c.days === null && PRE[c.id] && PRE[c.id].some(function (e) { return e.k === 'offer'; }) ? t('Asked before your team, {date}', { date: fmt(Math.min.apply(null, PRE[c.id].filter(function (e) { return e.k === 'offer'; }).map(function (e) { return e.d; }))) }) : c.days === null ? t('No request yet') : c.days === 0 ? t('Asked today') : c.days === 1 ? t('Last asked yesterday') : t('Last asked {n} days ago', { n: c.days }); }
     function num(n) { return '<b data-n="' + n + '">' + n + '</b>'; }
     function mil(v) { return String(Math.round(v / 1e5) / 10); }
     function money(v) { return t('EGP {n}M', { n: mil(v) }); }
@@ -1553,7 +1568,7 @@
         if (e.m2 === undefined) share[e.m] = (share[e.m] || 0) + e.v;
         else { share[e.m] = (share[e.m] || 0) + e.v / 2; share[e.m2] = (share[e.m2] || 0) + e.v / 2; }
       });
-      var who = A.people.map(function (p) { return { name: p.name, v: share[p.id] || 0 }; }).filter(function (p) { return p.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+      var who = A.folk.map(function (p) { return { name: p.name, v: share[p.id] || 0 }; }).filter(function (p) { return p.v > 0; }).sort(function (a, b) { return b.v - a.v; });
       var sum = who.reduce(function (a, p) { return a + p.v; }, 0) || 1;
       var arcs = who.map(function (p, i) {
         var len = half * p.v / sum;
@@ -1662,6 +1677,7 @@
         rows.push([t('Entered by'), nm(TEAM[e.by].name) + at]);
       }
       if (!B.removeWhy) act = '';
+      else if (!B.teams && gone243(e.m) && !(e.m2 !== undefined && e.m2 < OWN)) act = '<p class="note">' + t('This was done while {name} was in your team. Only the admin can correct it now.', { name: nm(TEAM[e.m].name) }) + '</p>';
       else if (e.k === 'contract') act = '<p class="note">' + t('Only the admin can remove a contract. If this one is wrong, tell the admin what to change.') + '</p>';
       else if (e.k === 'reservation' && e.end) act = '<p class="note">' + (e.end === 'contract' ? t('This reservation was signed. Its contract is removed first, and only the admin can do that.') : t('This reservation was cancelled. Remove the cancellation first.')) + '</p>';
       else act = undoForm38(e, t('A reason is required. To correct an entry, undo it, then record it again with the plus. The admin is told, and can bring it back.')).replace('class="btn"', e.k === 'offer' ? 'class="btn ghost"' : 'class="btn"');
@@ -2664,7 +2680,7 @@
       },
       team: function () {
         var n = A.tot;
-        return head(t('Team')) + cardTeamSales() + cardWeek() + cardTeam() + cardSentLink() + cardDeals() + cardDirect() + cardFeed();
+        return head(t('Team')) + cardTeamSales() + cardWeek() + cardTeam() + cardBefore243() + cardSentLink() + cardDeals() + cardDirect() + cardFeed();
       },
       /* build 230 (Muhanad, 7 Dec 2026: "calmer Analysis tab"): two doors, not twelve rows and one per sales agent.
          Make a report holds every report the rows offered (ABOUT); Compare puts sales agents side by side. */
@@ -2799,6 +2815,7 @@
           : '<p class="note">' + (MY ? t('No activity with you in these dates.') : t('No activity with your team in these dates.')) + '</p>' +
             /* the company that needs a call must still carry a name: whoever handled it before (playbook 01) */
             (c.who12.length && !MY ? '<p class="sec">' + t('Who in your team, so far') + '</p><div class="who">' + c.who12.map(function (x) { return '<div><span>' + esc(TEAM[x.m].name) + '</span><b>' + x.n + '</b></div>'; }).join('') + '</div>' : '')) +
+        pre243(id) +
         /* Round 1: its story is told from its first day; the entries older than this page's are read when its page opens */
         (c.past && B.olderOf ? '<p class="sec" id="tale1" data-of="' + id + '">' + t('Reading the older entries…') + '</p>' : storyOf(c)) +
         (MY ? '<button class="btn ghost" type="button" data-rec="' + id + '">' + t('Record something with this company') + '</button>' : ADM ? H.history(B.keyOf(id)) : dlBtn('company:' + id, t('Download this company’s history'))));
@@ -2808,6 +2825,86 @@
     function wholeStory(id) {
       B.olderOf(id).then(function () { load(); refresh(); compute(); if ($('tale1') && $('tale1').dataset.of === String(id)) { var y = $('sheet').scrollTop; openCompany(id); $('sheet').scrollTop = y; } },
         function () { if ($('tale1') && $('tale1').dataset.of === String(id)) $('tale1').textContent = t('The older entries could not be read. Check the signal and try again.'); });
+    }
+    /* ---- BUILD 47 ------------------------------------------------------- */
+    /* rows to read and not to tap: the page may show them and change nothing in them */
+    function still243(list) { return feed(list, true).replace(/ class="tap" role="button" tabindex="0" data-e="[^"]*"/g, ''); }
+    function mgName(e) { return B.nameOf && B.nameOf(e.boss); }
+    function pre243(id) {
+      var l = (PRE[id] || []).slice().sort(newest), n = tally(l), older = B.prePast ? B.prePast(id) : 0, by = {}; if (!l.length && !older) return '';
+      l.forEach(function (e) { var k = mgName(e); if (k) by[k] = 1; });
+      return '<p class="sec">' + t('Before your team') + '</p><p class="note">' + (Object.keys(by).length ? t('Made with {name}. Not in your figures.', { name: nm(Object.keys(by).join(AR ? '، ' : ', ')) }) : t('Not in your figures.')) + '</p>' +
+        kv([[n.special + older, t('Requests')], [n.meeting, t('Meetings')], [n.reservation, t('Reservations')], [n.contract, t('Contracts')]]) + (l.length ? still243(l.slice(0, 5)) : '') + (l.length > 5 ? '<p class="note">' + t('{n} more', { n: l.length - 5 }) + '</p>' : '');
+    }
+    /* his agent's work before the move, on the agent's own page */
+    function prePerson243(id) {
+      var l = preAll.filter(function (e) { return e.m === id || e.m2 === id; }), by = {}; if (!l.length) return '';
+      l.forEach(function (e) { var k = mgName(e); if (k) by[k] = 1; });
+      return '<p class="sec">' + t('Before your team') + '</p><div class="who"><div><span>' + (Object.keys(by).length ? t('With {name}', { name: nm(Object.keys(by).join(AR ? '، ' : ', ')) }) : '') + ' <small>· ' + span243(l) + '</small></span><b>' + l.length + '</b></div></div><p class="note">' + t('Not in the figures above. Open a company to read them.') + '</p>';
+    }
+    function span243(l) { var a = l.reduce(function (m, e) { return Math.max(m, e.d); }, 0), b = l.reduce(function (m, e) { return Math.min(m, e.d); }, 1e6); return a === b ? fmt(a) : fmt(a) + ' – ' + fmt(b); }
+    /* above the managers: one agent's work, manager by manager, the newest manager first; nothing when there was only one */
+    function managers243(id, list) {
+      var by = {}; if (!(ADM || B.teams)) return [];
+      list.forEach(function (e) { if (e.boss === undefined) return; var k = e.boss || '-'; (by[k] || (by[k] = [])).push(e); });
+      var ks = Object.keys(by); if (ks.length < 2) return [];
+      return ks.map(function (k) { return { name: k === '-' ? '' : B.nameOf(k), l: by[k], n: tally(by[k], id), last: by[k].reduce(function (m, e) { return Math.min(m, e.d); }, 1e6) }; }).sort(function (a, b) { return a.last - b.last; });
+    }
+    function withName243(g) { return g.name ? t('With {name}', { name: nm(g.name) }) : t('With no manager'); }
+    function managersBox243(id, list) {
+      list = list.concat((B.directs || []).filter(function (e) { return e.m === id; }));
+      var G = managers243(id, list); if (!G.length) return '';
+      return '<p class="sec">' + t('With each manager') + '</p><div class="who">' + G.map(function (g) { return '<div><span>' + withName243(g) + ' <small>· ' + span243(g.l) + '</small><br><small>' + [count(g.n.special, 'special'), count(g.n.broadcast, 'broadcast'), count(g.n.meeting, 'meeting')].concat(g.n.value ? [money(g.n.value)] : []).join(' · ') + '</small></span><b>' + g.l.length + '</b></div>'; }).join('') + '</div>';
+    }
+    /* THE CARD "WORKED WITH YOUR TEAM BEFORE": one row an agent; it opens to the companies, and who has each one now */
+    function rowsOf243(id) { return events.concat(B.directs || []).filter(function (e) { return !e.wait && (e.m === id || e.m2 === id); }); }
+    function comps243(l) { var by = {}; l.forEach(function (e) { if (e.c !== null && e.c !== undefined) (by[e.c] || (by[e.c] = [])).push(e); }); return Object.keys(by).map(function (c) { return { c: book[c], l: by[c], n: tally(by[c]), last: by[c].reduce(function (m, e) { return Math.min(m, e.d); }, 1e6) }; }).sort(function (a, b) { return b.n.special - a.n.special || a.last - b.last || a.c.name.localeCompare(b.c.name); }); }
+    function until243(id) { var d = B.leftOn ? B.leftOn(id) : null; return d === null ? rowsOf243(id).reduce(function (m, e) { return Math.min(m, e.d); }, 1e6) : d; }
+    function dateY(ago) { return fmt(ago) + ' ' + B.dateOf(ago).getFullYear(); }
+    function now243(c, who) {
+      var l = B.nowWith ? B.nowWith(c.id) : null;
+      return l === null ? '' : !l.length ? t('Open to everyone') : l.indexOf(who) !== -1 && l.length === 1 ? t('Went with {name}', { name: TEAM[who].name.split(' ')[0] }) : t('Now with {name}', { name: l.map(function (i) { return TEAM[i].name; }).join(AR ? '، ' : ', ') });
+    }
+    function cardBefore243() {
+      if (MY || !A.former || !A.former.length) return '';
+      return '<section class="card" id="was243"><h2>' + t('Worked with your team before') + '</h2><div class="rows">' + A.former.slice().sort(function (a, b) { return until243(a.id) - until243(b.id) || a.name.localeCompare(b.name); }).map(function (p) {
+        var k = comps243(rowsOf243(p.id)).length;
+        return '<button class="row" type="button" data-was="' + p.id + '"><span class="nm">' + nm(p.name) + '</span><span class="val">' + k + '<small>' + (k === 1 ? t('company') : t('companies')) + '</small></span><span class="sub">' + t('With your team until {date}', { date: dateY(until243(p.id)) }) + '</span></button>';
+      }).join('') + '</div></section>';
+    }
+    function openBefore243(id) {
+      if (B.older) { toast(t('Reading the older entries…')); B.older().then(function () { SPAN = B.span; load(); refresh(); compute(); openBefore243(id); }, function () { toast(t('The older entries could not be read. Check the signal and try again.')); }); return; }
+      var p = TEAM[id], l = rowsOf243(id), n = tally(l, id), cs = comps243(l); if (!p) return;
+      showSheet('<div><h3>' + nm(p.name) + '</h3><p class="role">' + t('With your team until {date}', { date: dateY(until243(id)) }) + '</p></div>' +
+        kv([[n.special, t('Special requests')], [n.broadcast, t('Broadcasts')], [cs.length, t('Companies')]]) + kv([[n.meeting, t('Meetings')], [n.reservation, t('Reservations')], [n.contract, t('Contracts')]]) +
+        (n.value ? '<p class="note">' + t('{v} signed', { v: '<b>' + money(n.value) + '</b>' }) + '</p>' : '') + (n.direct ? '<p class="note">' + t('Direct clients') + ': <b>' + n.direct + '</b></p>' : '') +
+        (cs.length ? '<p class="sec">' + t('How each company worked with you then') + '</p><div class="rows' + (cs.length > 6 ? ' inbox" tabindex="0" role="region" aria-label="' + esc(t('Companies')) : '') + '">' + cs.map(function (x) {
+          var w = now243(x.c, id), bits = [x.n.meeting ? count(x.n.meeting, 'meeting') : '', x.n.reservation ? count(x.n.reservation, 'reservation') : '', x.n.contract ? count(x.n.contract, 'contract') : '', x.n.orientation + x.n.workshop ? count(x.n.orientation + x.n.workshop, 'visit') : ''].filter(Boolean);
+          return '<button class="row was243" type="button" data-c="' + x.c.id + '"><span class="nm">' + nm(x.c.name) + '</span><span class="val">' + x.n.special + '<small>' + (x.n.special === 1 ? t('request') : t('requests')) + '</small></span><span class="sub">' + [t('last {date}', { date: fmt(x.last) })].concat(bits).join(' · ') + '</span>' + (w ? '<span class="now243">' + nm(w) + '</span>' : '') + '</button>'; }).join('') + '</div>' : '') +
+        dlBtn('before:' + id, t('Make the report')));
+    }
+    /* its report: one agent's whole time with the team (before:<id>), or everyone who left, in the dates chosen (before) */
+    function report243(arg) {
+      var one = arg !== '', ids = one ? [+arg] : (A.former || []).map(function (p) { return p.id; }), l = [], rows = [], name = t('Worked with your team before'), n, rep, a, b;
+      ids.forEach(function (id) { var mine = rowsOf243(id).filter(function (e) { return one || inP(e); }); l = l.concat(mine.filter(function (e) { return l.indexOf(e) === -1; }));
+        comps243(mine).forEach(function (x) { rows.push([TEAM[id].name, x.c.name, x.n.special, x.n.orientation + x.n.workshop, x.n.meeting, x.n.reservation, x.n.contract, x.n.value, B.dateOf(x.last), now243(x.c, id)]); }); });
+      if (!l.length) return null;
+      n = tally(l, one ? ids[0] : undefined);
+      var cols = [{ h: t('Sales agent'), w: 22 }, { h: t('Brokerage company'), w: 26 }, { h: t('Special requests'), w: 10, type: 'int' }, { h: t('Visits'), w: 9, type: 'int' }, { h: t('Meetings'), w: 11, type: 'int' }, { h: t('Reservations'), w: 13, type: 'int' }, { h: t('Contracts'), w: 11, type: 'int' }, { h: t('Sales, EGP'), w: 16, type: 'money' }, { h: t('Last entry'), w: 14, type: 'date' }, { h: t('Who has it today'), w: 26 }];
+      var cut = function (r) { return one ? r.slice(1) : r; }, both = { excelOnly: true, title: t('Companies'), cols: cut(cols), rows: rows.map(cut) };
+      var part = function (nm1, at, only) { var f = function (r) { return at.filter(function (i) { return !one || i; }).map(function (i) { return r[i]; }); }; return { pdfOnly: true, title: nm1, cols: f(cols), rows: (only ? rows.filter(only) : rows).map(f) }; };
+      var top = {}; rows.forEach(function (r) { top[r[1]] = (top[r[1]] || 0) + r[2]; });
+      var secs = [{ kicker: t('Companies'), title: t('How each company worked with you then'), text: [t('Only the time the sales agent was in your team. What came after is not in this report.')], notes: [],
+        charts: rows.length ? [{ type: 'hbar', title: t('Special requests, by company'), rows: Object.keys(top).sort(function (x, y) { return top[y] - top[x]; }).slice(0, 10).map(function (k) { return [k, top[k], '', PAL.black]; }) }] : [],
+        tables: rows.length ? [part(t('Companies'), [0, 1, 2, 3, 4, 8, 9])].concat(n.reservation || n.contract ? [part(t('Reservations and contracts'), [0, 1, 5, 6, 7], function (r) { return r[5] || r[6]; })] : [], [both]) : [] }, secLog(l, t('Every entry'))];
+      rep = makeReport(one ? TEAM[ids[0]].name : name, one ? name : t('Sales agents'), t('{a} from {b}, {c} and {d}, while in your team.', { a: count(n.special, 'special'), b: count(Object.keys(top).length, 'company'), c: count(n.meeting, 'meeting'), d: count(n.contract, 'contract') }),
+        tilesOf(n), secs, funnelChart(n));
+      if (one) {   /* the whole time, whatever dates the page is on */
+        a = l.reduce(function (m, e) { return Math.max(m, e.d); }, 0); b = l.reduce(function (m, e) { return Math.min(m, e.d); }, 1e6);
+        rep.range = dateY(a) + (AR ? ' إلى ' : ' – ') + dateY(b); rep.en.range = fmtEn(a) + ' ' + B.dateOf(a).getFullYear() + ' – ' + fmtEn(b) + ' ' + B.dateOf(b).getFullYear();
+        rep.subtitle = t('With your team until {date}', { date: dateY(until243(ids[0])) }); rep.meta[0][1] = rep.range; rep.labels.summary = t('While in your team');
+      }
+      return rep;
     }
     function openPerson(id) {
       var p = A.people.filter(function (x) { return x.id === id; })[0]; if (!p) return;
@@ -2830,6 +2927,7 @@
         '<p class="sec">' + (!cols ? t('Each week · 12 weeks') : (cols[0].day ? t('Each day') : cols[0].month ? t('Each month') : t('Each week')) + ' · ' + spanName(cols)) + ' <em>' + t('swipe, or tap a name') + '</em></p>' + personDeck(id) +
         (comps.length ? '<p class="sec">' + t('Companies in these dates') + '</p><div class="who">' + comps.slice(0, 6).map(function (x) { return '<div><span>' + esc(x.c.name) + ' <small>' + (x.m ? '· ' + count(x.m, 'meeting') : '') + '</small></span><b>' + x.n + '</b></div>'; }).join('') + (comps.length > 6 ? '<div><small>' + t('{n} more in the download.', { n: comps.length - 6 }) + '</small></div>' : '') + '</div>' : '') +
         (mine.length ? '<p class="sec">' + t('Latest activity') + '</p>' + feed(mine.slice().sort(newest).slice(0, 6), false) : '') +
+        managersBox243(id, all) + prePerson243(id) +
         (A.people.length > 1 ? '<button class="btn ghost" type="button" data-cmp="' + id + '">' + t('Compare {name} with others', { name: esc(p.name.split(' ')[0]) }) + '</button>' : '') +   /* build 230 */
         dlBtn('person:' + id, t('Download {name}’s activity', { name: esc(p.name.split(' ')[0]) })));
       pdInit();
@@ -2909,7 +3007,7 @@
       } else {
         var names = who.map(function (m) { return o(m, TEAM[m].name); }).join(''), others = '';
         /* on the store a deal can be shared with a sales agent of another team: it then shows to both managers */
-        if (B.mine !== undefined && B.mates !== undefined) for (i = B.mine; i < B.mates; i++) others += o(i, TEAM[i].name);
+        if (B.mine !== undefined && B.mates !== undefined) for (i = OWN; i < B.mates; i++) if (i >= B.mine || gone243(i)) others += o(i, TEAM[i].name);
         var person = '<label class="fld">' + (went ? t('Who went') : t('Sales agent')) + '<select id="rM">' + choose() + names + '</select></label>';
         /* a company that is switched off, or still waiting for the admin, takes no new entry */
         var company = companyField(-1, []);
@@ -3075,8 +3173,8 @@
     function peopleTables() {
       var n = A.tot, by = opened(), fresh = function (p) { return (by[p.id] || []).length; };
       var all = { excelOnly: true, title: t('Sales agents'), cols: [{ h: '#', w: 5, type: 'int' }, { h: t('Sales agent'), w: 22 }, { h: t('Title'), w: 28 }, { h: t('Code'), w: 12 }, { h: t('Offers sent'), w: 10, type: 'int' }, { h: t('Special requests'), w: 10, type: 'int' }, { h: t('Broadcasts'), w: 12, type: 'int' }, { h: t('Companies'), w: 12, type: 'int' }, { h: t('New companies'), w: 12, type: 'int' }, { h: t('Orientations'), w: 13, type: 'int' }, { h: t('Workshops'), w: 12, type: 'int' }, { h: t('Meetings'), w: 12, type: 'int' }, { h: t('Reservations'), w: 14, type: 'int' }, { h: t('Cancelled reservations'), w: 14, type: 'int' }, { h: t('Contracts'), w: 12, type: 'int' }, { h: t('Sales, EGP'), w: 18, type: 'money' }],
-        rows: A.people.map(function (p, i) { return [i + 1, p.name, title(p.title), p.code, p.n.offers, p.n.special, p.n.broadcast, p.companies, fresh(p), p.n.orientation, p.n.workshop, p.n.meeting, p.n.reservation, p.n.cancel, p.n.contract, p.n.value]; }),
-        total: ['', t('The team together'), '', '', n.offers, n.special, n.broadcast, A.asked.length, sum(A.people, fresh), n.orientation, n.workshop, n.meeting, n.reservation, n.cancel, n.contract, n.value] };
+        rows: A.folk.map(function (p, i) { return [i + 1, p.name, title(p.title), p.code, p.n.offers, p.n.special, p.n.broadcast, p.companies, fresh(p), p.n.orientation, p.n.workshop, p.n.meeting, p.n.reservation, p.n.cancel, p.n.contract, p.n.value]; }),
+        total: ['', t('The team together'), '', '', n.offers, n.special, n.broadcast, A.asked.length, sum(A.folk, fresh), n.orientation, n.workshop, n.meeting, n.reservation, n.cancel, n.contract, n.value] };
       var part = function (name, at) { var cut = function (r) { return at.map(function (j) { return r[j]; }); }; return { pdfOnly: true, title: name, cols: cut(all.cols), rows: all.rows.map(cut), total: cut(all.total) }; };
       return [part(t('Activity, by sales agent'), [0, 1, 4, 5, 6, 7, 8, 9, 10]), part(t('Results, by sales agent'), [0, 1, 2, 3, 11, 12, 13, 14, 15]), all];
     }
@@ -3170,12 +3268,12 @@
       if (idle.length) notes.push(t('Nothing sent in these dates: {names}.', { names: idle.join(', ') }));
       notes.push(t('Special requests are counted apart from broadcasts: a broadcast goes to no company in particular.'));
       var n = A.tot, by = opened(), fresh = [], wait = 0;
-      A.people.forEach(function (p) { (by[p.id] || []).forEach(function (c) { fresh.push(c); if (B.waiting && B.waiting(c.id)) wait++; }); });
+      A.folk.forEach(function (p) { (by[p.id] || []).forEach(function (c) { fresh.push(c); if (B.waiting && B.waiting(c.id)) wait++; }); });
       notes.push(t('{a} and {b} in these dates.', { a: count(n.orientation, 'orientation'), b: count(n.workshop, 'workshop') }));
       notes.push(t('New companies in these dates: {n}.', { n: fresh.length }) + (wait ? ' ' + t('{n} of them waiting for approval.', { n: wait }) : ''));
-      var charts = [{ type: 'stacked', title: t('Offers sent, by sales agent'), series: [{ name: t('Special requests'), color: PAL.black }, { name: t('Broadcasts'), color: PAL.light, ink: '#141210' }], rows: A.people.map(function (p) { return [p.name, [p.n.special, p.n.broadcast]]; }) }];
-      if (n.orientation || n.workshop) charts.push({ type: 'stacked', title: t('Orientations and workshops, by sales agent'), series: [{ name: t('Orientations'), color: PAL.black }, { name: t('Workshops'), color: PAL.light, ink: '#141210' }], rows: A.people.map(function (p) { return [p.name, [p.n.orientation, p.n.workshop]]; }) });
-      if (fresh.length) charts.push({ type: 'hbar', keepZero: true, title: t('New companies, by sales agent'), rows: A.people.map(function (p) { return [p.name, (by[p.id] || []).length, '', PAL.black]; }) });
+      var charts = [{ type: 'stacked', title: t('Offers sent, by sales agent'), series: [{ name: t('Special requests'), color: PAL.black }, { name: t('Broadcasts'), color: PAL.light, ink: '#141210' }], rows: A.folk.map(function (p) { return [p.name, [p.n.special, p.n.broadcast]]; }) }];
+      if (n.orientation || n.workshop) charts.push({ type: 'stacked', title: t('Orientations and workshops, by sales agent'), series: [{ name: t('Orientations'), color: PAL.black }, { name: t('Workshops'), color: PAL.light, ink: '#141210' }], rows: A.folk.map(function (p) { return [p.name, [p.n.orientation, p.n.workshop]]; }) });
+      if (fresh.length) charts.push({ type: 'hbar', keepZero: true, title: t('New companies, by sales agent'), rows: A.folk.map(function (p) { return [p.name, (by[p.id] || []).length, '', PAL.black]; }) });
       return { where: [TABN.team, t('Your sales agents')], kicker: t('The team'), title: t('Sales agent performance'), text: [t('What each sales agent did in these dates, and what it brought.'), t('A new company is one that sent your team its first request in these dates. It counts once, for the sales agent who answered that request, whether the name was on the list or that agent added it. A visit made by two counts for each of them.')], notes: notes,
         charts: charts,
         tables: peopleTables() };
@@ -3244,6 +3342,7 @@
       if (kind === 'cmp') return [TABN.team, t('Compare sales agents')];
       if (kind === 'person') { p = A.people.filter(function (x) { return x.id === +arg; })[0]; return p ? [TABN.team, p.name] : [TABN.team]; }
       if (kind === 'company') { c = book[+arg]; return c ? [TABN.companies, c.name] : [TABN.companies]; }
+      if (kind === 'before') return [t('Worked with your team before')].concat(arg !== '' && TEAM[+arg] ? [TEAM[+arg].name] : []);
       if (kind === 'movement') return [TABN.home, t('Movement')];
       if (kind === 'visits') return [TABN.home, t('Orientations') + ' · ' + t('Workshops')];
       if (kind === 'tile' && TILE[arg]) return [TABN.home, TILE[arg]];
@@ -3307,6 +3406,7 @@
             secFunnel(), secTeam(), secDeals(A.deals, t('Reservations and contracts'))])
             .concat(n.cancel ? [secCancel(A.deals.filter(function (e) { return e.k === 'cancel'; }))] : []).concat([secLog(A.list, t('All activity'))]), funnelChart());
       }
+      if (kind === 'before') return report243(arg);
       if (kind === 'person') {
         p = A.people.filter(function (x) { return x.id === +arg; })[0]; if (!p) return null;
         mine = A.list.filter(function (e) { return e.m === p.id || e.m2 === p.id; });
@@ -3321,6 +3421,11 @@
         if (mineDeals.length) secs.push(secDeals(mineDeals, t('Reservations and contracts'), true));
         var lost = book.filter(function (c) { return c.who12.length && c.who12[0].m === p.id && (c.state === 'quiet' || c.state === 'inactive'); }).sort(function (a, b) { return b.total - a.total; });
         if (lost.length) secs.push({ kicker: t('Companies'), title: t('Gone quiet or inactive with {name}', { name: p.name.split(' ')[0] }), text: [t('Companies this sales agent handled most, with no request for two weeks or more. They are not in the list above, because they did not ask in these dates.')], notes: [], charts: [], tables: [leanTable(t('Gone quiet or inactive'), lost)] });
+        var MG = managers243(p.id, mine), had = preAll.filter(function (e) { return e.m === p.id || e.m2 === p.id; });   /* build 47 */
+        if (MG.length) secs.splice(1, 0, { kicker: t('Managers'), title: t('With each manager'), text: [t('Each entry counts for the manager of its day.')], notes: [], charts: [],
+          tables: [{ title: t('With each manager'), cols: [{ h: t('Manager'), w: 24 }, { h: t('Dates'), w: 24 }, { h: t('Special requests'), w: 11, type: 'int' }, { h: t('Broadcasts'), w: 12, type: 'int' }, { h: t('Meetings'), w: 11, type: 'int' }, { h: t('Contracts'), w: 11, type: 'int' }, { h: t('Sales, EGP'), w: 16, type: 'money' }],
+            rows: MG.map(function (g) { return [g.name || t('No manager'), span243(g.l), g.n.special, g.n.broadcast, g.n.meeting, g.n.contract, g.n.value]; }) }] });
+        if (had.length) secs[0].notes.push(t('{n} earlier entries were made before your team and are not counted here.', { n: had.length }));
         secs.push(secLog(mine, t('Activity')));
         return makeReport(p.name, t('Sales agent'), t('{name} sent {a} to {b} and {c} in these dates.', { name: p.name, a: count(p.n.special, 'special'), b: count(p.companies, 'company'), c: count(p.n.broadcast, 'broadcast') }),
           [[t('Special requests'), p.n.special], [t('Broadcasts'), p.n.broadcast], [t('Companies'), p.companies], [t('Meetings'), p.n.meeting], [t('Reservations'), p.n.reservation], [t('Contracts'), p.n.contract], [t('Cancelled reservations'), p.n.cancel], [t('Sales, EGP'), p.n.value, 'money']], secs, funnelChart(p.n));
@@ -3510,6 +3615,7 @@
     var ABOUT = [['team', t('Whole team')], ['person', t('One sales agent')], ['state:active', t('Active companies')], ['state:quiet', t('Gone quiet')], ['state:inactive', t('Inactive')], ['state:never', t('Never asked')],
       ['effective', t('Effective')], ['nomeet', t('Many requests, no meeting')], ['fresh', t('New companies')], ['movement', t('Movement')], ['visits', t('Orientations and workshops')],
       ['deals', t('Reservations and contracts')], ['cancels', t('Cancelled reservations')]];
+    if (!MY && TEAM.some(function (p) { return p.left; })) ABOUT.splice(2, 0, ['before', t('Worked with your team before')]);
     function rpKey() { return RP.key === 'person' ? (RP.who === null ? null : 'person:' + RP.who) : RP.key; }
     /* the report without the pages switched off; its tables and notes follow its pages, as makeReport makes them */
     function rpReport() {
@@ -3676,6 +3782,7 @@
       else if ((x = hit('data-w'))) { barPick(x); openGlass(x); }
       else if ((x = hit('data-c'))) { closeGlass(); openCompany(+x.dataset.c); }
       else if ((x = hit('data-m'))) openPerson(+x.dataset.m);
+      else if ((x = hit('data-was'))) openBefore243(+x.dataset.was);
       else if ((x = hit('data-go')) && (x.dataset.go === 'direct' || x.dataset.go === 'added')) openExtra(x.dataset.go);
       else if ((x = hit('data-go'))) { look.filter = x.dataset.go; look.query = ''; closeSheet(); H.go('companies'); }
       else if ((x = hit('data-tab'))) { closeSheet(); H.go(x.dataset.tab); }
@@ -3797,6 +3904,7 @@
       else if (hit('data-wk')) openWeek(+hit('data-wk').dataset.wk);
       else if (c) openCompany(+c.dataset.c);
       else if (m) openPerson(+m.dataset.m);
+      else if (hit('data-was')) openBefore243(+hit('data-was').dataset.was);
       else if (g && (g.dataset.go === 'direct' || g.dataset.go === 'added')) openExtra(g.dataset.go);
       else if (g && MY) openMyList(g.dataset.go);
       else if (g) { look.filter = g.dataset.go; look.query = ''; look.tab = 'companies'; menuOpen = false; closeSheet(); draw(); }

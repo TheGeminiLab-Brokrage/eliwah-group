@@ -1320,3 +1320,12 @@ body.adm-page .card.rp .row .sub { overflow-wrap: anywhere; }
 .fm-notes b { font-size: 11.5px; font-weight: 600; color: var(--mut); } .fm-notes span { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .row.fm-r .nm { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }   /* a long company name takes a second line, never "..." */
 #fmWants .go, .go[data-fmlist], .go[data-fmwants] { min-height: 44px; }
+
+/* build 47, a sales agent changes team: who has the company now, under its row; the tick list of one person's companies */
+.rows > .row .now243 { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.4; color: var(--mut); margin-top: 2px; text-align: start; }
+.op.th47 > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.op.th47 small { display: block; font-size: 12px; text-align: start; }
+.op.th47 .adm-tick { flex: none; }
+.op.th47[aria-pressed="true"] .adm-tick { background: var(--acc); border-color: var(--acc); }
+.op.th47[aria-pressed="true"] .adm-tick::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #070B15; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+body.adm-page .ops.win#thL { max-height: 38dvh; }
